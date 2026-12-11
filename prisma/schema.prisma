@@ -1,0 +1,182 @@
+// Vascuvital Platform — Prisma schema (SPEC.md §4)
+// PostgreSQL 16 · America/Lima (UTC-5)
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. User — admin de plataforma (login del panel web)
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(ADMIN)
+  createdAt    DateTime @default(now()) @db.Timestamptz()
+
+  @@map("users")
+}
+
+// 2. Patient — registro del paciente (identificado por WhatsApp)
+model Patient {
+  id                String           @id @default(cuid())
+  waId              String           @unique // string numérico sin "+"
+  whatsappName      String?          @db.VarChar(255)
+  fullName          String?          @db.VarChar(255)
+  attentionMode     AttentionMode    @default(IA)
+  nextAppointmentAt DateTime?       @db.Timestamptz()
+  followup1         String           @default("Pendiente")
+  followup2         String           @default("Pendiente")
+  followup3         String           @default("Pendiente")
+  reminderStatus    String           @default("Pendiente")
+  notes             String?
+  createdAt         DateTime         @default(now()) @db.Timestamptz()
+  updatedAt         DateTime         @updatedAt @db.Timestamptz()
+
+  appointments Appointment[]
+
+  @@index([attentionMode])
+  @@map("patients")
+}
+
+// 3. Doctor
+model Doctor {
+  id                String          @id @default(cuid())
+  slug              String          @unique
+  name              String
+  specialty         String?
+  slotDurationMin   Int             @default(20)
+  bookingTemplateKey String?
+  colorHex          String?         @db.VarChar(7)
+  isActive          Boolean         @default(true)
+
+  schedules     DoctorSchedule[]
+  exceptions    ScheduleException[]
+  appointments  Appointment[]
+
+  @@map("doctors")
+}
+
+// 4. DoctorSchedule — turnos semanales recurrentes
+model DoctorSchedule {
+  id        String      @id @default(cuid())
+  doctorId  String
+  dayOfWeek Int // 0 (Domingo) - 6 (Sábado)
+  startTime String      @db.VarChar(5) // "HH:mm"
+  endTime   String      @db.VarChar(5) // "HH:mm"
+  shiftLabel ShiftLabel
+  isActive  Boolean     @default(true)
+
+  doctor Doctor @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId, dayOfWeek])
+  @@map("doctor_schedules")
+}
+
+// 5. ScheduleException — feriados, días libres, turnos especiales
+model ScheduleException {
+  id        String           @id @default(cuid())
+  date      DateTime         @db.Date // "YYYY-MM-DD"
+  doctorId  String? // null = aplica a todo el consultorio
+  type      ScheduleExceptionType
+  startTime String?          @db.VarChar(5) // "HH:mm" (para CUSTOM_SHIFT)
+  endTime   String?          @db.VarChar(5) // "HH:mm" (para CUSTOM_SHIFT)
+  reason    String?
+
+  doctor Doctor? @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([date])
+  @@index([doctorId, date])
+  @@map("schedule_exceptions")
+}
+
+// 6. Appointment
+model Appointment {
+  id        String            @id @default(cuid())
+  patientId String
+  doctorId  String
+  startAt   DateTime          @db.Timestamptz()
+  endAt     DateTime          @db.Timestamptz()
+  status    AppointmentStatus @default(CONFIRMED)
+  source    AppointmentSource
+  notes     String?
+  createdAt DateTime          @default(now()) @db.Timestamptz()
+  updatedAt DateTime          @updatedAt @db.Timestamptz()
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  doctor  Doctor  @relation(fields: [doctorId], references: [id], onDelete: Cascade)
+
+  @@index([doctorId, startAt])
+  @@index([patientId, startAt])
+  @@map("appointments")
+}
+
+// 7. KnowledgeItem — plantillas y precios (base de conocimiento)
+model KnowledgeItem {
+  id          String      @id @default(cuid())
+  key         String      @unique // clave normalizada de búsqueda
+  aliases     String[]
+  title       String
+  description String      @db.Text
+  mediaType   MediaType?
+  mediaUrl    String?
+  isActive    Boolean     @default(true)
+
+  @@map("knowledge_items")
+}
+
+// 8. AppSetting — configuración general (alertas Telegram, etc.)
+model AppSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @db.Timestamptz()
+
+  @@map("app_settings")
+}
+
+// ── Enums ────────────────────────────────────────────────────────────────────
+
+enum Role {
+  ADMIN
+}
+
+enum AttentionMode {
+  IA
+  HUMANO
+}
+
+enum ShiftLabel {
+  Manana
+  Tarde
+  Noche
+}
+
+enum ScheduleExceptionType {
+  HOLIDAY
+  DAY_OFF
+  CUSTOM_SHIFT
+}
+
+enum AppointmentStatus {
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+  NO_SHOW
+}
+
+enum AppointmentSource {
+  WHATSAPP_AI
+  WEB_MANUAL
+}
+
+enum MediaType {
+  image
+  video
+  audio
+}
