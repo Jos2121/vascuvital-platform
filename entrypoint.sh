@@ -9,10 +9,10 @@ set -e
 echo "=== Vascuvital Platform — Iniciando ==="
 
 echo "→ Aplicando migraciones de Prisma..."
-npx prisma migrate deploy
+prisma migrate deploy --schema=/app/prisma/schema.prisma
 
 echo "→ Ejecutando seed (idempotente)..."
-npx tsx prisma/seed.ts || echo "  (seed omitido o ya aplicado)"
+tsx prisma/seed.ts || echo "  (seed omitido o ya aplicado)"
 
 echo "→ Iniciando servidor Next.js..."
 exec node server.js

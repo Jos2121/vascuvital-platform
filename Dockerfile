@@ -57,8 +57,15 @@ COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 COPY entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
 
-# El standalone de Next.js no incluye prisma/tsx; los instalamos mínimamente.
-RUN npm install --omit=dev prisma tsx @prisma/client
+# Instala prisma CLI y tsx en un directorio aislado para no chocar con el
+# output standalone de Next.js (que no tiene package.json completo y rompe
+# `npm install`). Luego enlaza los binarios al PATH del contenedor.
+RUN mkdir -p /opt/tools \
+  && cd /opt/tools \
+  && echo '{"name":"tools","version":"1.0.0","private":true}' > package.json \
+  && npm install --omit=dev --no-package-lock prisma@6.19.3 tsx@4.23.15 \
+  && ln -sf /opt/tools/node_modules/.bin/prisma /usr/local/bin/prisma \
+  && ln -sf /opt/tools/node_modules/.bin/tsx /usr/local/bin/tsx
 
 # Asegura que el usuario nextjs pueda escribir/leer todo lo necesario.
 RUN chown -R nextjs:nodejs /app
