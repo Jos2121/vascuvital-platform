@@ -53,17 +53,23 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
 
+# Copia bcryptjs (lo usa prisma/seed.ts y src/lib/auth.ts; el standalone de
+# Next.js a veces no lo incluye, así que lo copiamos del builder).
+COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
+
 # Copia el entrypoint y le da permisos de ejecución.
 COPY entrypoint.sh ./entrypoint.sh
 RUN chmod +x ./entrypoint.sh
 
-# Instala prisma CLI y tsx en un directorio aislado para no chocar con el
+# Instala prisma CLI, tsx y bcryptjs en un directorio aislado para no chocar con el
 # output standalone de Next.js (que no tiene package.json completo y rompe
 # `npm install`). Luego enlaza los binarios al PATH del contenedor.
+# bcryptjs se incluye porque prisma/seed.ts lo importa, y tsx (en /opt/tools)
+# no puede resolverlo desde /app/node_modules.
 RUN mkdir -p /opt/tools \
   && cd /opt/tools \
   && echo '{"name":"tools","version":"1.0.0","private":true}' > package.json \
-  && npm install --omit=dev --no-package-lock prisma@6.19.3 tsx@4.23.15 \
+  && npm install --omit=dev --no-package-lock prisma@6.19.3 tsx@4.23.15 bcryptjs@3.0.3 \
   && ln -sf /opt/tools/node_modules/.bin/prisma /usr/local/bin/prisma \
   && ln -sf /opt/tools/node_modules/.bin/tsx /usr/local/bin/tsx
 
@@ -72,12 +78,16 @@ RUN chown -R nextjs:nodejs /app
 
 USER nextjs
 
+# EasyPanel asigna el puerto (normalmente 80). No fijamos PORT aquí para que
+# la app escuche en el puerto que EasyPanel le asigne via env.
+ENV HOSTNAME="0.0.0.0"
+# Permite que tsx (en /opt/tools) encuentre las dependencias de la app (bcryptjs, etc.).
+ENV NODE_PATH=/app/node_modules
+
 EXPOSE 3000
 
-ENV PORT=3000
-ENV HOSTNAME="0.0.0.0"
-
+# Healthcheck dinámico: usa el puerto que EasyPanel haya asignado ($PORT).
 HEALTHCHECK --interval=30s --timeout=10s --start-period=20s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://127.0.0.1:3000/api/health || exit 1
+  CMD wget --no-verbose --tries=1 --spider "http://127.0.0.1:${PORT:-3000}/api/health" || exit 1
 
 CMD ["./entrypoint.sh"]

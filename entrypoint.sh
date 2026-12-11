@@ -6,6 +6,8 @@
 # 3. Inicia el servidor Next.js.
 set -e
 
+cd /app
+
 echo "=== Vascuvital Platform — Iniciando ==="
 
 echo "→ Aplicando migraciones de Prisma..."
