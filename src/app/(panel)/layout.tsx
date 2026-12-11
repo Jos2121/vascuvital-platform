@@ -6,9 +6,9 @@ export const dynamic = "force-dynamic";
 
 export default function PanelLayout({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-slate-50">
       <Sidebar />
-      <div className="flex flex-1 flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:pl-64">
         <Topbar />
         <main className="flex-1 p-4 md:p-6 lg:p-8">{children}</main>
       </div>

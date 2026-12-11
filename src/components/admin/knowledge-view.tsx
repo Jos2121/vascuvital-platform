@@ -79,33 +79,45 @@ export function KnowledgeView() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <div className="flex justify-end">
-        <Button onClick={openNew}><Plus className="h-4 w-4" /> Nuevo</Button>
+        <Button onClick={openNew} className="gap-2"><Plus className="h-4 w-4" /> Nuevo</Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {items.map((item) => (
-          <div key={item.id} className="overflow-hidden rounded-lg border bg-white">
-            {item.mediaUrl && (
-              <img src={item.mediaUrl} alt={item.title} className="h-40 w-full object-cover" />
+          <div key={item.id} className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-all hover:shadow-md">
+            {item.mediaUrl ? (
+              <div className="relative h-40 w-full overflow-hidden bg-slate-100">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={item.mediaUrl} alt={item.title} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+              </div>
+            ) : (
+              <div className="flex h-40 w-full items-center justify-center bg-slate-50 text-slate-300">
+                <span className="text-sm">Sin imagen</span>
+              </div>
             )}
             <div className="p-4">
               <div className="mb-1 flex items-start justify-between gap-2">
                 <h3 className="font-semibold text-slate-900">{item.title}</h3>
-                {!item.isActive && <span className="text-xs text-slate-400">Inactivo</span>}
+                {!item.isActive && <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-400">Inactivo</span>}
               </div>
-              <p className="mb-2 text-xs text-slate-500">{item.key}</p>
-              <p className="line-clamp-3 text-sm text-slate-600">{item.description}</p>
+              <p className="mb-2 text-[11px] font-mono text-slate-400">{item.key}</p>
+              <p className="line-clamp-2 text-sm text-slate-600">{item.description}</p>
               {item.aliases.length > 0 && (
-                <p className="mt-2 text-xs text-slate-400">Aliases: {item.aliases.join(", ")}</p>
+                <div className="mt-3 flex flex-wrap gap-1">
+                  {item.aliases.slice(0, 3).map((a) => (
+                    <span key={a} className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">{a}</span>
+                  ))}
+                  {item.aliases.length > 3 && <span className="text-[11px] text-slate-400">+{item.aliases.length - 3}</span>}
+                </div>
               )}
-              <div className="mt-3 flex gap-2">
-                <Button variant="outline" size="sm" onClick={() => openEdit(item)}>
-                  <Pencil className="h-3 w-3" /> Editar
+              <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                <Button variant="outline" size="sm" onClick={() => openEdit(item)} className="gap-1.5">
+                  <Pencil className="h-3.5 w-3.5" /> Editar
                 </Button>
-                <Button variant="ghost" size="icon" onClick={() => remove(item.id)}>
-                  <Trash2 className="h-4 w-4 text-destructive" />
+                <Button variant="ghost" size="icon" onClick={() => remove(item.id)} className="h-9 w-9 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                  <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
             </div>
@@ -121,20 +133,20 @@ export function KnowledgeView() {
               <DialogTitle>{editing.id ? "Editar item" : "Nuevo item"}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Clave (key)</Label>
-                <Input value={editing.key} onChange={(e) => setEditing({ ...editing, key: e.target.value })} />
+                <Input value={editing.key} onChange={(e) => setEditing({ ...editing, key: e.target.value })} className="font-mono" />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Título</Label>
                 <Input value={editing.title} onChange={(e) => setEditing({ ...editing, title: e.target.value })} />
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Descripción</Label>
                 <Textarea value={editing.description} onChange={(e) => setEditing({ ...editing, description: e.target.value })} rows={4} />
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label>Tipo de medio</Label>
                   <Select
                     value={editing.mediaType ?? ""}
@@ -146,12 +158,12 @@ export function KnowledgeView() {
                     <option value="audio">Audio</option>
                   </Select>
                 </div>
-                <div className="space-y-1.5">
+                <div className="space-y-2">
                   <Label>URL del medio</Label>
                   <Input value={editing.mediaUrl ?? ""} onChange={(e) => setEditing({ ...editing, mediaUrl: e.target.value })} />
                 </div>
               </div>
-              <div className="space-y-1.5">
+              <div className="space-y-2">
                 <Label>Aliases (separados por coma)</Label>
                 <Input
                   value={editing.aliases.join(", ")}
@@ -159,7 +171,10 @@ export function KnowledgeView() {
                 />
               </div>
               {editing.mediaUrl && (
-                <img src={editing.mediaUrl} alt="Vista previa" className="h-32 w-full rounded-md object-cover" />
+                <div className="overflow-hidden rounded-lg border border-slate-200">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={editing.mediaUrl} alt="Vista previa" className="h-32 w-full object-cover" />
+                </div>
               )}
             </div>
             <DialogFooter>

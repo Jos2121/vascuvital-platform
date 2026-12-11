@@ -8,7 +8,7 @@ import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Trash2, Plus } from "lucide-react";
+import { Trash2, Plus, CalendarOff, Clock, User } from "lucide-react";
 
 const DAYS_ES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];
 
@@ -16,10 +16,16 @@ interface Doctor { id: string; name: string; colorHex: string | null; schedules:
 interface Schedule { id: string; dayOfWeek: number; startTime: string; endTime: string; shiftLabel: string; isActive: boolean }
 interface Exception { id: string; date: string; type: string; reason: string | null; doctor: { name: string } | null; startTime: string | null; endTime: string | null; }
 
+const EXC_VARIANT: Record<string, "destructive" | "secondary" | "default"> = {
+  HOLIDAY: "destructive",
+  DAY_OFF: "secondary",
+  CUSTOM_SHIFT: "default",
+};
+const EXC_LABEL: Record<string, string> = { HOLIDAY: "Feriado", DAY_OFF: "Día libre", CUSTOM_SHIFT: "Turno especial" };
+
 export function SchedulesView() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [exceptions, setExceptions] = useState<Exception[]>([]);
-
   const [newExc, setNewExc] = useState({ date: "", type: "HOLIDAY", doctorId: "", reason: "", startTime: "", endTime: "" });
 
   const load = useCallback(async () => {
@@ -85,71 +91,70 @@ export function SchedulesView() {
   }
 
   return (
-    <div className="space-y-6">
-      {/* Turnos semanales por doctor */}
+    <div className="space-y-8">
+      {/* ── Turnos semanales por doctor ──────────────────────────────────────── */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Turnos semanales</h2>
-        {doctors.map((doc) => (
-          <Card key={doc.id}>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full" style={{ background: doc.colorHex ?? "#2563eb" }} />
-                {doc.name}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-2">
-                {doc.schedules.map((s) => (
-                  <div key={s.id} className="flex flex-wrap items-center gap-2">
-                    <Select
-                      value={String(s.dayOfWeek)}
-                      onChange={(e) => updateSchedule(s.id, { dayOfWeek: Number(e.target.value) })}
-                      className="w-32"
-                    >
-                      {DAYS_ES.map((d, i) => <option key={i} value={i}>{d}</option>)}
-                    </Select>
-                    <Input
-                      type="time" value={s.startTime}
-                      onChange={(e) => updateSchedule(s.id, { startTime: e.target.value })}
-                      className="w-28"
-                    />
-                    <Input
-                      type="time" value={s.endTime}
-                      onChange={(e) => updateSchedule(s.id, { endTime: e.target.value })}
-                      className="w-28"
-                    />
-                    <Select
-                      value={s.shiftLabel}
-                      onChange={(e) => updateSchedule(s.id, { shiftLabel: e.target.value })}
-                      className="w-32"
-                    >
-                      <option value="Manana">Mañana</option>
-                      <option value="Tarde">Tarde</option>
-                      <option value="Noche">Noche</option>
-                    </Select>
-                    <Button variant="ghost" size="icon" onClick={() => deleteSchedule(s.id)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </div>
-                ))}
-                <Button variant="outline" size="sm" onClick={() => addSchedule(doc.id)}>
-                  <Plus className="h-4 w-4" /> Agregar turno
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+        <div className="flex items-center gap-2">
+          <Clock className="h-5 w-5 text-slate-400" />
+          <h2 className="text-lg font-semibold text-slate-900">Turnos semanales</h2>
+        </div>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {doctors.map((doc) => (
+            <Card key={doc.id}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2.5 text-base">
+                  <span className="h-3.5 w-3.5 rounded-full ring-2 ring-slate-100" style={{ background: doc.colorHex ?? "#2563eb" }} />
+                  {doc.name}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2">
+                  {doc.schedules.map((s) => (
+                    <div key={s.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-slate-200 p-2.5">
+                      <Select
+                        value={String(s.dayOfWeek)}
+                        onChange={(e) => updateSchedule(s.id, { dayOfWeek: Number(e.target.value) })}
+                        className="h-9 w-32 text-[13px]"
+                      >
+                        {DAYS_ES.map((d, i) => <option key={i} value={i}>{d}</option>)}
+                      </Select>
+                      <Input type="time" value={s.startTime} onChange={(e) => updateSchedule(s.id, { startTime: e.target.value })} className="h-9 w-28" />
+                      <span className="text-slate-300">→</span>
+                      <Input type="time" value={s.endTime} onChange={(e) => updateSchedule(s.id, { endTime: e.target.value })} className="h-9 w-28" />
+                      <Select value={s.shiftLabel} onChange={(e) => updateSchedule(s.id, { shiftLabel: e.target.value })} className="h-9 w-32 text-[13px]">
+                        <option value="Manana">Mañana</option>
+                        <option value="Tarde">Tarde</option>
+                        <option value="Noche">Noche</option>
+                      </Select>
+                      <Button variant="ghost" size="icon" onClick={() => deleteSchedule(s.id)} className="h-9 w-9 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                  <Button variant="outline" size="sm" onClick={() => addSchedule(doc.id)} className="mt-2 gap-1.5">
+                    <Plus className="h-4 w-4" /> Agregar turno
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
       </div>
 
-      {/* Excepciones / Feriados */}
+      {/* ── Feriados y excepciones ──────────────────────────────────────────── */}
       <div className="space-y-4">
-        <h2 className="text-lg font-semibold">Feriados y excepciones</h2>
+        <div className="flex items-center gap-2">
+          <CalendarOff className="h-5 w-5 text-slate-400" />
+          <h2 className="text-lg font-semibold text-slate-900">Feriados y excepciones</h2>
+        </div>
+
+        {/* Formulario nuevo */}
         <Card>
           <CardContent className="pt-6">
             <div className="flex flex-wrap items-end gap-3">
               <div className="space-y-1.5">
                 <Label>Fecha</Label>
-                <Input type="date" value={newExc.date} onChange={(e) => setNewExc({ ...newExc, date: e.target.value })} className="w-44" />
+                <Input type="date" value={newExc.date} onChange={(e) => setNewExc({ ...newExc, date: e.target.value })} className="w-40" />
               </div>
               <div className="space-y-1.5">
                 <Label>Tipo</Label>
@@ -160,7 +165,7 @@ export function SchedulesView() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label>Doctor (opcional)</Label>
+                <Label>Doctor</Label>
                 <Select value={newExc.doctorId} onChange={(e) => setNewExc({ ...newExc, doctorId: e.target.value })} className="w-48">
                   <option value="">Todo el consultorio</option>
                   {doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
@@ -182,49 +187,54 @@ export function SchedulesView() {
                 <Label>Motivo</Label>
                 <Input value={newExc.reason} onChange={(e) => setNewExc({ ...newExc, reason: e.target.value })} className="w-48" placeholder="Opcional" />
               </div>
-              <Button onClick={addException}><Plus className="h-4 w-4" /> Agregar</Button>
+              <Button onClick={addException} className="gap-1.5"><Plus className="h-4 w-4" /> Agregar</Button>
             </div>
           </CardContent>
         </Card>
 
-        <div className="overflow-x-auto rounded-lg border bg-white">
-          <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Tipo</th>
-                <th className="px-4 py-3">Doctor</th>
-                <th className="px-4 py-3">Horario</th>
-                <th className="px-4 py-3">Motivo</th>
-                <th className="px-4 py-3"></th>
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {exceptions.length === 0 && (
-                <tr><td colSpan={6} className="px-4 py-8 text-center text-slate-400">Sin excepciones.</td></tr>
-              )}
-              {exceptions.map((e) => (
-                <tr key={e.id} className="hover:bg-slate-50">
-                  <td className="px-4 py-3 font-medium">{e.date.slice(0, 10)}</td>
-                  <td className="px-4 py-3">
-                    <Badge variant={e.type === "HOLIDAY" ? "destructive" : e.type === "DAY_OFF" ? "secondary" : "default"}>
-                      {e.type === "HOLIDAY" ? "Feriado" : e.type === "DAY_OFF" ? "Día libre" : "Turno especial"}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-slate-500">{e.doctor?.name ?? "Todos"}</td>
-                  <td className="px-4 py-3 text-slate-500">
-                    {e.startTime && e.endTime ? `${e.startTime} - ${e.endTime}` : "—"}
-                  </td>
-                  <td className="px-4 py-3 text-slate-500">{e.reason ?? "—"}</td>
-                  <td className="px-4 py-3">
-                    <Button variant="ghost" size="icon" onClick={() => deleteException(e.id)}>
-                      <Trash2 className="h-4 w-4 text-destructive" />
-                    </Button>
-                  </td>
+        {/* Tabla de excepciones */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                  <th className="px-5 py-3.5 font-semibold">Fecha</th>
+                  <th className="px-5 py-3.5 font-semibold">Tipo</th>
+                  <th className="px-5 py-3.5 font-semibold">Doctor</th>
+                  <th className="px-5 py-3.5 font-semibold">Horario</th>
+                  <th className="px-5 py-3.5 font-semibold">Motivo</th>
+                  <th className="px-5 py-3.5"></th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {exceptions.length === 0 && (
+                  <tr><td colSpan={6} className="px-5 py-12 text-center text-slate-400">Sin excepciones.</td></tr>
+                )}
+                {exceptions.map((e) => (
+                  <tr key={e.id} className="transition-colors hover:bg-slate-50">
+                    <td className="px-5 py-3.5 font-medium text-slate-900">{e.date.slice(0, 10)}</td>
+                    <td className="px-5 py-3.5">
+                      <Badge variant={EXC_VARIANT[e.type] ?? "secondary"}>{EXC_LABEL[e.type] ?? e.type}</Badge>
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <span className="flex items-center gap-1.5 text-slate-500">
+                        {e.doctor ? (<><User className="h-3.5 w-3.5" /> {e.doctor.name}</>) : "Todo el consultorio"}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-500">
+                      {e.startTime && e.endTime ? `${e.startTime} - ${e.endTime}` : "—"}
+                    </td>
+                    <td className="px-5 py-3.5 text-slate-500">{e.reason ?? "—"}</td>
+                    <td className="px-5 py-3.5">
+                      <Button variant="ghost" size="icon" onClick={() => deleteException(e.id)} className="h-9 w-9 text-slate-400 hover:bg-red-50 hover:text-red-600">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       </div>
     </div>

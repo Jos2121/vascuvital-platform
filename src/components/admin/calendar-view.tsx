@@ -2,19 +2,34 @@
 "use client";
 
 import "@fullcalendar/react/skeleton.css";
+import "@fullcalendar/react/themes/breezy/theme.css";
 import { useEffect, useRef, useState, useCallback, type ComponentProps } from "react";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/react/daygrid";
 import timeGridPlugin from "@fullcalendar/react/timegrid";
 import interactionPlugin from "@fullcalendar/react/interaction";
+import breezyTheme from "@fullcalendar/react/themes/breezy";
 import type { CalendarApi, EventClickInfo, EventDropInfo, DateSelectInfo } from "@fullcalendar/react";
 import esLocale from "@fullcalendar/react/locales/es";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import {
+  CalendarDays,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  XCircle,
+  Filter,
+  User,
+  Stethoscope,
+  StickyNote,
+  Clock,
+} from "lucide-react";
 
 type CalendarRef = { getApi: () => CalendarApi };
 
@@ -45,6 +60,37 @@ const STATUS_COLORS: Record<string, string> = {
   NO_SHOW: "#d97706",
 };
 
+const STATUS_LABEL: Record<string, string> = {
+  CONFIRMED: "Confirmada",
+  COMPLETED: "Completada",
+  CANCELLED: "Cancelada",
+  NO_SHOW: "No asistió",
+};
+
+const STATUS_VARIANT: Record<string, "default" | "success" | "destructive" | "secondary"> = {
+  CONFIRMED: "default",
+  COMPLETED: "success",
+  CANCELLED: "destructive",
+  NO_SHOW: "secondary",
+};
+
+const LEGEND = [
+  { color: "#2563eb", label: "Confirmada" },
+  { color: "#16a34a", label: "Completada" },
+  { color: "#dc2626", label: "Cancelada" },
+  { color: "#d97706", label: "No asistió" },
+];
+
+/** Fecha "YYYY-MM-DD" de hoy en America/Lima. */
+function todayKey(): string {
+  return new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+}
+
+/** Fecha "YYYY-MM-DD" (Lima) de un ISO. */
+function limaDateKey(iso: string): string {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+}
+
 export function CalendarView() {
   const calendarRef = useRef<CalendarRef | null>(null);
   const setCalendarRef = (el: unknown) => { calendarRef.current = el as CalendarRef | null; };
@@ -54,8 +100,7 @@ export function CalendarView() {
   const [patients, setPatients] = useState<Patient[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [selectedSlot, setSelectedSlot] = useState<{ date: string; time: string } | null>(null);
-  const [form, setForm] = useState({ patientId: "", doctorId: "", notes: "" });
+  const [form, setForm] = useState({ patientId: "", doctorId: "", notes: "", date: "", time: "" });
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -121,8 +166,14 @@ export function CalendarView() {
     }
   }, [doctorId, fetchEvents]);
 
+  function openCreate(date: string, time: string) {
+    setForm({ patientId: "", doctorId: doctorId, notes: "", date, time });
+    setError(null);
+    setModalOpen(true);
+  }
+
   const calendarOptions: ComponentProps<typeof FullCalendar> = {
-    plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin],
+    plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin, breezyTheme],
     initialView: "timeGridWeek",
     locale: esLocale,
     timeZone: "America/Lima",
@@ -138,6 +189,7 @@ export function CalendarView() {
     nowIndicator: true,
     editable: true,
     selectable: true,
+    dayMaxEvents: true,
     eventTimeFormat: { hour: "2-digit", minute: "2-digit", hour12: false },
     events: events,
     datesSet: (info) => fetchEvents({ start: info.start, end: info.end }),
@@ -154,10 +206,7 @@ export function CalendarView() {
     select: (info: DateSelectInfo) => {
       const date = info.startStr.slice(0, 10);
       const time = info.startStr.slice(11, 16);
-      setSelectedSlot({ date, time });
-      setForm({ patientId: "", doctorId: doctorId, notes: "" });
-      setError(null);
-      setModalOpen(true);
+      openCreate(date, time);
     },
     eventDrop: async (info: EventDropInfo) => {
       const id = info.event.id;
@@ -179,9 +228,31 @@ export function CalendarView() {
     },
   };
 
+  // ── Estadísticas de hoy (calculadas de los eventos cargados en vista) ───────
+  const tKey = todayKey();
+  const todays = events.filter((e) => limaDateKey(e.start) === tKey);
+  const stats = {
+    total: todays.length,
+    confirmed: todays.filter((e) => e.extendedProps.status === "CONFIRMED").length,
+    completed: todays.filter((e) => e.extendedProps.status === "COMPLETED").length,
+    cancelled: todays.filter((e) => e.extendedProps.status === "CANCELLED" || e.extendedProps.status === "NO_SHOW").length,
+  };
+
+  const STAT_CARDS = [
+    { key: "total", label: "Citas hoy", value: stats.total, icon: CalendarDays, accent: "text-blue-600", chip: "bg-blue-50 ring-blue-100" },
+    { key: "confirmed", label: "Confirmadas", value: stats.confirmed, icon: Check, accent: "text-blue-600", chip: "bg-blue-50 ring-blue-100" },
+    { key: "completed", label: "Completadas", value: stats.completed, icon: CheckCircle2, accent: "text-emerald-600", chip: "bg-emerald-50 ring-emerald-100" },
+    { key: "cancelled", label: "Canceladas", value: stats.cancelled, icon: XCircle, accent: "text-red-600", chip: "bg-red-50 ring-red-100" },
+  ] as const;
+
+  // Doctor del evento detalle (para mostrar su color)
+  const detailDoctorColor = detailEvent
+    ? doctors.find((d) => d.id === detailEvent.extendedProps.doctorId)?.colorHex ?? STATUS_COLORS[detailEvent.extendedProps.status]
+    : undefined;
+
   async function createAppointment() {
-    if (!form.patientId || !form.doctorId || !selectedSlot) {
-      setError("Selecciona paciente y doctor.");
+    if (!form.patientId || !form.doctorId || !form.date || !form.time) {
+      setError("Selecciona paciente, doctor, fecha y hora.");
       return;
     }
     setSaving(true);
@@ -192,8 +263,8 @@ export function CalendarView() {
       body: JSON.stringify({
         patientId: form.patientId,
         doctorId: form.doctorId,
-        date: selectedSlot.date,
-        startTime: selectedSlot.time,
+        date: form.date,
+        startTime: form.time,
         notes: form.notes || undefined,
       }),
     });
@@ -228,35 +299,110 @@ export function CalendarView() {
   }
 
   return (
-    <div className="space-y-4">
-      {/* Filtro por doctor */}
-      <div className="flex items-end gap-3">
-        <div className="w-64">
-          <Label className="mb-1.5 block">Filtrar por doctor</Label>
-          <Select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
-            <option value="">Todos los doctores</option>
-            {doctors.map((d) => (
-              <option key={d.id} value={d.id}>{d.name}</option>
-            ))}
-          </Select>
+    <div className="space-y-6">
+      {/* ── Encabezado ─────────────────────────────────────────────────────── */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+            <CalendarDays className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Agenda</h1>
+            <p className="mt-0.5 text-sm text-slate-500">Calendario interactivo de citas — crea, mueve y gestiona consultas</p>
+          </div>
+        </div>
+        <Button onClick={() => openCreate(todayKey(), "09:00")} className="gap-2">
+          <CalendarPlus className="h-4 w-4" /> Nueva cita
+        </Button>
+      </div>
+
+      {/* ── Estadísticas del día ───────────────────────────────────────────── */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {STAT_CARDS.map((s) => {
+          const Icon = s.icon;
+          return (
+            <div key={s.key} className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ${s.chip}`}>
+                <Icon className={`h-5 w-5 ${s.accent}`} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-bold leading-none text-slate-900">{s.value}</p>
+                <p className="mt-1 truncate text-xs font-medium text-slate-500">{s.label}</p>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* ── Toolbar: filtro + leyenda ──────────────────────────────────────── */}
+      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+            <Filter className="h-4 w-4" />
+          </div>
+          <div className="w-56">
+            <Select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}>
+              <option value="">Todos los doctores</option>
+              {doctors.map((d) => (
+                <option key={d.id} value={d.id}>{d.name}</option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        <div className="ml-auto hidden flex-wrap items-center gap-x-5 gap-y-2 md:flex">
+          {LEGEND.map((l) => (
+            <div key={l.label} className="flex items-center gap-2">
+              <span className="h-2.5 w-2.5 rounded-full" style={{ background: l.color }} />
+              <span className="text-xs font-medium text-slate-500">{l.label}</span>
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="rounded-lg border bg-white p-2">
+      {/* ── Calendario ─────────────────────────────────────────────────────── */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
         <FullCalendar ref={setCalendarRef} {...calendarOptions} />
       </div>
 
-      {/* Modal crear cita */}
+      {/* ── Modal crear cita ──────────────────────────────────────────────── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>
-              Nueva cita — {selectedSlot?.date} {selectedSlot?.time}
-            </DialogTitle>
+            <DialogTitle>Nueva cita</DialogTitle>
+            <DialogDescription>Completa los datos para agendar la consulta.</DialogDescription>
           </DialogHeader>
+
+          {/* Chip fecha/hora */}
+          <div className="flex items-center gap-2.5 rounded-lg border border-blue-100 bg-blue-50/60 px-3.5 py-2.5">
+            <CalendarDays className="h-4 w-4 text-blue-600" />
+            <span className="text-sm font-medium text-blue-900">
+              {form.date || "—"}{" · "}{form.time || "—"}
+            </span>
+          </div>
+
           <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Fecha</Label>
+                <Input
+                  type="date"
+                  value={form.date}
+                  onChange={(e) => setForm({ ...form, date: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Hora</Label>
+                <Input
+                  type="time"
+                  value={form.time}
+                  onChange={(e) => setForm({ ...form, time: e.target.value })}
+                />
+              </div>
+            </div>
+
             <div className="space-y-2">
-              <Label>Paciente</Label>
+              <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
               <Select value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })}>
                 <option value="">Seleccionar paciente…</option>
                 {patients.map((p) => (
@@ -266,8 +412,9 @@ export function CalendarView() {
                 ))}
               </Select>
             </div>
+
             <div className="space-y-2">
-              <Label>Doctor</Label>
+              <Label className="flex items-center gap-1.5"><Stethoscope className="h-3.5 w-3.5 text-slate-400" /> Doctor</Label>
               <Select
                 value={form.doctorId}
                 onChange={(e) => setForm({ ...form, doctorId: e.target.value })}
@@ -278,16 +425,25 @@ export function CalendarView() {
                 ))}
               </Select>
             </div>
+
             <div className="space-y-2">
-              <Label>Notas</Label>
-              <Input
+              <Label className="flex items-center gap-1.5"><StickyNote className="h-3.5 w-3.5 text-slate-400" /> Notas</Label>
+              <Textarea
                 value={form.notes}
                 onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                placeholder="Opcional"
+                placeholder="Opcional — motivo de consulta, indicaciones, etc."
+                rows={3}
+                className="min-h-[80px]"
               />
             </div>
-            {error && <p className="text-sm text-destructive">{error}</p>}
+
+            {error && (
+              <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">
+                <XCircle className="h-4 w-4 shrink-0" /> {error}
+              </p>
+            )}
           </div>
+
           <DialogFooter>
             <Button variant="outline" onClick={() => setModalOpen(false)}>Cancelar</Button>
             <Button onClick={createAppointment} disabled={saving}>
@@ -297,45 +453,79 @@ export function CalendarView() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal detalle cita */}
+      {/* ── Modal detalle cita ────────────────────────────────────────────── */}
       <Dialog open={!!detailEvent} onOpenChange={(o) => !o && setDetailEvent(null)}>
         {detailEvent && (
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Detalle de cita</DialogTitle>
             </DialogHeader>
-            <div className="space-y-2 text-sm">
-              <p><span className="font-medium">Paciente:</span> {detailEvent.extendedProps.patientName}</p>
-              <p><span className="font-medium">Doctor:</span> {detailEvent.extendedProps.doctorName}</p>
-              <p>
-                <span className="font-medium">Inicio:</span>{" "}
-                {new Date(detailEvent.start).toLocaleString("es-PE", { timeZone: "America/Lima" })}
-              </p>
-              <p>
-                <span className="font-medium">Estado:</span>{" "}
-                <Badge
-                  variant={
-                    detailEvent.extendedProps.status === "CONFIRMED" ? "default"
-                    : detailEvent.extendedProps.status === "COMPLETED" ? "success"
-                    : detailEvent.extendedProps.status === "CANCELLED" ? "destructive"
-                    : "secondary"
-                  }
-                >
-                  {detailEvent.extendedProps.status}
+
+            <div className="space-y-4">
+              {/* Paciente */}
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <User className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Paciente</p>
+                  <p className="truncate text-base font-semibold text-slate-900">{detailEvent.extendedProps.patientName}</p>
+                </div>
+              </div>
+
+              {/* Doctor + fecha/hora */}
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Stethoscope className="h-3.5 w-3.5" /> Doctor
+                  </p>
+                  <p className="mt-1.5 flex items-center gap-2 font-medium text-slate-900">
+                    <span className="h-2.5 w-2.5 rounded-full ring-2 ring-slate-100" style={{ background: detailDoctorColor }} />
+                    {detailEvent.extendedProps.doctorName}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-slate-200 p-4">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <Clock className="h-3.5 w-3.5" /> Fecha y hora
+                  </p>
+                  <p className="mt-1.5 font-medium capitalize text-slate-900">
+                    {new Date(detailEvent.start).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short", day: "numeric", month: "short" })}
+                  </p>
+                  <p className="text-sm text-slate-500">
+                    {new Date(detailEvent.start).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
+                    {" – "}
+                    {new Date(detailEvent.end).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
+                  </p>
+                </div>
+              </div>
+
+              {/* Estado */}
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Estado</span>
+                <Badge variant={STATUS_VARIANT[detailEvent.extendedProps.status] ?? "secondary"}>
+                  {STATUS_LABEL[detailEvent.extendedProps.status] ?? detailEvent.extendedProps.status}
                 </Badge>
-              </p>
+              </div>
+
+              {/* Notas */}
               {detailEvent.extendedProps.notes && (
-                <p><span className="font-medium">Notas:</span> {detailEvent.extendedProps.notes}</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
+                  <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <StickyNote className="h-3.5 w-3.5" /> Notas
+                  </p>
+                  <p className="text-sm text-slate-700">{detailEvent.extendedProps.notes}</p>
+                </div>
               )}
             </div>
-            <DialogFooter className="flex-wrap">
-              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")}>
-                Completar
+
+            <DialogFooter className="flex-wrap gap-2">
+              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")} className="gap-1.5">
+                <Check className="h-3.5 w-3.5" /> Completar
               </Button>
-              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "NO_SHOW")}>
-                No asistió
+              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "NO_SHOW")} className="gap-1.5">
+                <XCircle className="h-3.5 w-3.5" /> No asistió
               </Button>
-              <Button variant="destructive" size="sm" onClick={() => cancelAppointment(detailEvent.id)}>
+              <Button variant="destructive" size="sm" onClick={() => cancelAppointment(detailEvent.id)} className="gap-1.5">
                 Cancelar cita
               </Button>
             </DialogFooter>

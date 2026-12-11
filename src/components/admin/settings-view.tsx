@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Copy, Check, Send } from "lucide-react";
+import { Copy, Check, Send, Link as LinkIcon, MessageSquare } from "lucide-react";
 
 const ENDPOINTS = [
   { method: "GET", path: "/api/health", desc: "Health check (público)" },
@@ -18,6 +18,13 @@ const ENDPOINTS = [
   { method: "GET", path: "/api/v1/followups/pending", desc: "Seguimientos pendientes" },
   { method: "PATCH", path: "/api/v1/patients/[waId]/followups", desc: "Actualizar seguimientos" },
 ];
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: "bg-emerald-100 text-emerald-700",
+  POST: "bg-blue-100 text-blue-700",
+  PATCH: "bg-amber-100 text-amber-700",
+  DELETE: "bg-red-100 text-red-700",
+};
 
 export function SettingsView() {
   const [origin, setOrigin] = useState("");
@@ -61,7 +68,7 @@ export function SettingsView() {
     setTestMsg(null);
     const res = await fetch("/api/admin/telegram/test", { method: "POST" });
     const data = await res.json();
-    setTestMsg(res.ok ? "✅ Mensaje enviado." : `❌ ${data.message ?? "Error."}`);
+    setTestMsg(res.ok ? "✅ Mensaje enviado correctamente." : `❌ ${data.message ?? "Error."}`);
     setTesting(false);
   }
 
@@ -70,22 +77,30 @@ export function SettingsView() {
       {/* Endpoints para n8n */}
       <Card>
         <CardHeader>
-          <CardTitle>Endpoints para n8n</CardTitle>
-          <CardDescription>
-            Autenticación: header <code className="rounded bg-slate-100 px-1">X-API-Key</code> con el valor de <code className="rounded bg-slate-100 px-1">N8N_API_KEY</code>.
-          </CardDescription>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
+              <LinkIcon className="h-5 w-5 text-blue-600" />
+            </div>
+            <div>
+              <CardTitle>Endpoints para n8n</CardTitle>
+              <CardDescription>Autenticación: header <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-700">X-API-Key</code> con el valor de <code className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-700">N8N_API_KEY</code></CardDescription>
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="space-y-2">
           {ENDPOINTS.map((ep) => {
             const fullUrl = `${origin}${ep.path}`;
             return (
-              <div key={ep.path} className="flex flex-wrap items-center gap-2 rounded-md border p-2.5">
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs font-bold text-white">{ep.method}</span>
-                <code className="flex-1 text-sm text-slate-700">{fullUrl}</code>
-                <span className="text-xs text-slate-400">{ep.desc}</span>
-                <Button variant="ghost" size="icon" onClick={() => copy(fullUrl, ep.path)}>
+              <div key={ep.path} className="group flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/30">
+                <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-bold ${METHOD_COLORS[ep.method]}`}>{ep.method}</span>
+                <code className="flex-1 truncate text-sm text-slate-700">{fullUrl}</code>
+                <span className="hidden text-xs text-slate-400 md:inline">{ep.desc}</span>
+                <button
+                  onClick={() => copy(fullUrl, ep.path)}
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-100 hover:text-blue-600"
+                >
                   {copied === ep.path ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-                </Button>
+                </button>
               </div>
             );
           })}
@@ -95,32 +110,41 @@ export function SettingsView() {
       {/* Telegram */}
       <Card>
         <CardHeader>
-          <CardTitle>Alertas de Telegram</CardTitle>
-          <CardDescription>
-            Configuración opcional. Se usa al derivar pacientes a humano (handoff).
-          </CardDescription>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-100">
+              <MessageSquare className="h-5 w-5 text-cyan-600" />
+            </div>
+            <div>
+              <CardTitle>Alertas de Telegram</CardTitle>
+              <CardDescription>Configuración opcional. Se usa al derivar pacientes a humano (handoff).</CardDescription>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Bot Token</Label>
               <Input value={tgToken} onChange={(e) => setTgToken(e.target.value)} placeholder="123456:ABC-DEF…" />
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label>Chat ID</Label>
               <Input value={tgChatId} onChange={(e) => setTgChatId(e.target.value)} placeholder="-1001234567890" />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={saveTelegram} disabled={saving}>
+          <div className="flex flex-wrap gap-3">
+            <Button onClick={saveTelegram} disabled={saving} className="gap-2">
               {saving ? "Guardando…" : "Guardar"}
             </Button>
-            <Button variant="outline" onClick={testTelegram} disabled={testing}>
+            <Button variant="outline" onClick={testTelegram} disabled={testing} className="gap-2">
               <Send className="h-4 w-4" />
               {testing ? "Enviando…" : "Enviar prueba"}
             </Button>
           </div>
-          {testMsg && <p className="text-sm text-slate-600">{testMsg}</p>}
+          {testMsg && (
+            <div className={`rounded-lg px-4 py-3 text-sm ${testMsg.startsWith("✅") ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"}`}>
+              {testMsg}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

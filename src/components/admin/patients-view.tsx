@@ -4,11 +4,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Search } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Search, History, UserPlus, Users, XCircle } from "lucide-react";
 
 interface Patient {
   id: string;
@@ -31,6 +33,29 @@ interface Appointment {
   notes: string | null;
 }
 
+const STATUS_VARIANT: Record<string, "default" | "secondary" | "destructive" | "success" | "outline"> = {
+  CONFIRMED: "default",
+  COMPLETED: "success",
+  CANCELLED: "destructive",
+  NO_SHOW: "secondary",
+};
+
+type CreateForm = {
+  waId: string;
+  fullName: string;
+  whatsappName: string;
+  attentionMode: "IA" | "HUMANO";
+  notes: string;
+};
+
+const EMPTY_FORM: CreateForm = {
+  waId: "",
+  fullName: "",
+  whatsappName: "",
+  attentionMode: "IA",
+  notes: "",
+};
+
 export function PatientsView() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
@@ -39,6 +64,12 @@ export function PatientsView() {
   const [editing, setEditing] = useState<Patient | null>(null);
   const [history, setHistory] = useState<Appointment[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+
+  // Modal crear paciente
+  const [createOpen, setCreateOpen] = useState(false);
+  const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,7 +82,6 @@ export function PatientsView() {
     setLoading(false);
   }, [q, mode]);
 
-  // Debounce de búsqueda.
   useEffect(() => {
     const t = setTimeout(load, 300);
     return () => clearTimeout(t);
@@ -85,20 +115,78 @@ export function PatientsView() {
     setHistoryLoading(false);
   }
 
+  function openCreate() {
+    setForm(EMPTY_FORM);
+    setError(null);
+    setCreateOpen(true);
+  }
+
+  async function createPatient() {
+    if (!form.waId.trim()) {
+      setError("El número de WhatsApp es obligatorio.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const res = await fetch("/api/admin/patients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        waId: form.waId,
+        fullName: form.fullName || null,
+        whatsappName: form.whatsappName || null,
+        attentionMode: form.attentionMode,
+        notes: form.notes || null,
+      }),
+    });
+    setSaving(false);
+    if (res.status === 409) {
+      setError("Ya existe un paciente con ese número de WhatsApp.");
+      return;
+    }
+    if (res.status === 400) {
+      const data = await res.json();
+      setError(data.message ?? "Datos inválidos.");
+      return;
+    }
+    if (!res.ok) {
+      setError("Error al crear el paciente.");
+      return;
+    }
+    setCreateOpen(false);
+    load();
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* Encabezado */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
+            <Users className="h-6 w-6" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900">Pacientes</h1>
+            <p className="mt-0.5 text-sm text-slate-500">Gestión de pacientes y modo de atención (IA / Humano)</p>
+          </div>
+        </div>
+        <Button onClick={openCreate} className="gap-2">
+          <UserPlus className="h-4 w-4" /> Nuevo paciente
+        </Button>
+      </div>
+
       {/* Filtros */}
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-[240px]">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             placeholder="Buscar por nombre o WhatsApp ID…"
-            className="pl-9"
+            className="pl-10"
           />
         </div>
-        <div className="w-48">
+        <div className="w-40">
           <Select value={mode} onChange={(e) => setMode(e.target.value)}>
             <option value="">Todos</option>
             <option value="IA">IA</option>
@@ -108,111 +196,176 @@ export function PatientsView() {
       </div>
 
       {/* Tabla */}
-      <div className="overflow-x-auto rounded-lg border bg-white">
-        <table className="w-full text-sm">
-          <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Paciente</th>
-              <th className="px-4 py-3">WhatsApp</th>
-              <th className="px-4 py-3">Modo</th>
-              <th className="px-4 py-3">Seguimiento 1</th>
-              <th className="px-4 py-3">Seguimiento 2</th>
-              <th className="px-4 py-3">Seguimiento 3</th>
-              <th className="px-4 py-3">Recordatorio</th>
-              <th className="px-4 py-3">Acciones</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y">
-            {loading && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Cargando…</td></tr>
-            )}
-            {!loading && patients.length === 0 && (
-              <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-400">Sin resultados.</td></tr>
-            )}
-            {patients.map((p) => (
-              <tr key={p.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 font-medium">{p.fullName ?? "—"}</td>
-                <td className="px-4 py-3 text-slate-500">{p.waId}</td>
-                <td className="px-4 py-3">
-                  <div className="flex items-center gap-2">
-                    <Switch
-                      checked={p.attentionMode === "HUMANO"}
-                      onCheckedChange={() => toggleMode(p)}
-                      aria-label="Cambiar modo"
-                    />
-                    <Badge variant={p.attentionMode === "IA" ? "default" : "secondary"}>
-                      {p.attentionMode === "IA" ? "IA" : "Humano"}
-                    </Badge>
-                  </div>
-                </td>
-                <td className="px-4 py-3">
-                  <Input
-                    value={p.followup1}
-                    onChange={(e) => updateField(p, "followup1", e.target.value)}
-                    className="h-8 w-32"
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <Input
-                    value={p.followup2}
-                    onChange={(e) => updateField(p, "followup2", e.target.value)}
-                    className="h-8 w-32"
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <Input
-                    value={p.followup3}
-                    onChange={(e) => updateField(p, "followup3", e.target.value)}
-                    className="h-8 w-32"
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <Input
-                    value={p.reminderStatus}
-                    onChange={(e) => updateField(p, "reminderStatus", e.target.value)}
-                    className="h-8 w-32"
-                  />
-                </td>
-                <td className="px-4 py-3">
-                  <Button variant="ghost" size="sm" onClick={() => openHistory(p)}>
-                    Historial
-                  </Button>
-                </td>
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-5 py-3.5 font-semibold">Paciente</th>
+                <th className="px-5 py-3.5 font-semibold">WhatsApp</th>
+                <th className="px-5 py-3.5 font-semibold">Modo</th>
+                <th className="px-5 py-3.5 font-semibold">Seg. 1</th>
+                <th className="px-5 py-3.5 font-semibold">Seg. 2</th>
+                <th className="px-5 py-3.5 font-semibold">Seg. 3</th>
+                <th className="px-5 py-3.5 font-semibold">Recordatorio</th>
+                <th className="px-5 py-3.5 font-semibold"></th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading && (
+                <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-400">Cargando…</td></tr>
+              )}
+              {!loading && patients.length === 0 && (
+                <tr><td colSpan={8} className="px-5 py-12 text-center text-slate-400">Sin resultados. Usa “Nuevo paciente” para agregar uno manualmente.</td></tr>
+              )}
+              {patients.map((p) => (
+                <tr key={p.id} className="transition-colors hover:bg-slate-50">
+                  <td className="px-5 py-3.5 font-medium text-slate-900">{p.fullName ?? "—"}</td>
+                  <td className="px-5 py-3.5 text-slate-500">{p.waId}</td>
+                  <td className="px-5 py-3.5">
+                    <div className="flex items-center gap-2.5">
+                      <Switch
+                        checked={p.attentionMode === "HUMANO"}
+                        onCheckedChange={() => toggleMode(p)}
+                        aria-label="Cambiar modo"
+                      />
+                      <Badge variant={p.attentionMode === "IA" ? "default" : "secondary"}>
+                        {p.attentionMode === "IA" ? "IA" : "Humano"}
+                      </Badge>
+                    </div>
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Input value={p.followup1} onChange={(e) => updateField(p, "followup1", e.target.value)} className="h-8 w-28 border-slate-200 text-xs" />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Input value={p.followup2} onChange={(e) => updateField(p, "followup2", e.target.value)} className="h-8 w-28 border-slate-200 text-xs" />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Input value={p.followup3} onChange={(e) => updateField(p, "followup3", e.target.value)} className="h-8 w-28 border-slate-200 text-xs" />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Input value={p.reminderStatus} onChange={(e) => updateField(p, "reminderStatus", e.target.value)} className="h-8 w-28 border-slate-200 text-xs" />
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-blue-600">
+                      <History className="h-3.5 w-3.5" />
+                      Historial
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      {/* Drawer historial */}
+      {/* Modal historial */}
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         {editing && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Historial de citas — {editing.fullName ?? editing.waId}</DialogTitle>
+              <DialogTitle>Historial de citas</DialogTitle>
+              <p className="text-sm text-slate-500">{editing.fullName ?? editing.waId}</p>
             </DialogHeader>
             {historyLoading ? (
-              <p className="text-sm text-slate-400">Cargando…</p>
+              <p className="py-8 text-center text-sm text-slate-400">Cargando…</p>
             ) : history.length === 0 ? (
-              <p className="text-sm text-slate-400">Sin citas registradas.</p>
+              <p className="py-8 text-center text-sm text-slate-400">Sin citas registradas.</p>
             ) : (
-              <div className="space-y-2">
+              <div className="space-y-3">
                 {history.map((a) => (
-                  <div key={a.id} className="rounded-md border p-3 text-sm">
-                    <div className="flex justify-between">
-                      <span className="font-medium">{a.doctor.name}</span>
-                      <Badge variant="outline">{a.status}</Badge>
+                  <div key={a.id} className="flex items-start justify-between rounded-lg border border-slate-200 p-4">
+                    <div>
+                      <p className="font-medium text-slate-900">{a.doctor.name}</p>
+                      <p className="mt-0.5 text-sm text-slate-500">
+                        {new Date(a.startAt).toLocaleString("es-PE", { timeZone: "America/Lima", dateStyle: "medium", timeStyle: "short" })}
+                      </p>
+                      {a.notes && <p className="mt-2 text-sm text-slate-600">{a.notes}</p>}
                     </div>
-                    <p className="text-slate-500">
-                      {new Date(a.startAt).toLocaleString("es-PE", { timeZone: "America/Lima" })}
-                    </p>
-                    {a.notes && <p className="mt-1 text-slate-600">{a.notes}</p>}
+                    <Badge variant={STATUS_VARIANT[a.status] ?? "outline"}>{a.status}</Badge>
                   </div>
                 ))}
               </div>
             )}
           </DialogContent>
         )}
+      </Dialog>
+
+      {/* Modal crear paciente */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nuevo paciente</DialogTitle>
+            <DialogDescription>Registra un paciente de forma manual en la plataforma.</DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>WhatsApp (número) <span className="text-destructive">*</span></Label>
+              <Input
+                value={form.waId}
+                onChange={(e) => setForm({ ...form, waId: e.target.value })}
+                placeholder="Ej. 51987654321 (solo dígitos)"
+                inputMode="tel"
+              />
+              <p className="text-xs text-slate-400">Identificador único del paciente. Se guardan solo los dígitos.</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Nombre completo</Label>
+                <Input
+                  value={form.fullName}
+                  onChange={(e) => setForm({ ...form, fullName: e.target.value })}
+                  placeholder="Ej. María García"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Nombre de WhatsApp</Label>
+                <Input
+                  value={form.whatsappName}
+                  onChange={(e) => setForm({ ...form, whatsappName: e.target.value })}
+                  placeholder="Opcional"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Modo de atención</Label>
+              <Select
+                value={form.attentionMode}
+                onChange={(e) => setForm({ ...form, attentionMode: e.target.value as "IA" | "HUMANO" })}
+              >
+                <option value="IA">IA</option>
+                <option value="HUMANO">Humano</option>
+              </Select>
+            </div>
+
+            <div className="space-y-2">
+              <Label>Notas</Label>
+              <Textarea
+                value={form.notes}
+                onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                placeholder="Opcional — antecedentes, observaciones, etc."
+                rows={3}
+                className="min-h-[80px]"
+              />
+            </div>
+
+            {error && (
+              <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">
+                <XCircle className="h-4 w-4 shrink-0" /> {error}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancelar</Button>
+            <Button onClick={createPatient} disabled={saving}>
+              {saving ? "Guardando…" : "Crear paciente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </div>
   );

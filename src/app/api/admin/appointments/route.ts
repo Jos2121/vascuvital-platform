@@ -11,6 +11,50 @@ import { parseDateInLima, combineDateAndTime } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
+// GET /api/admin/appointments — Lista citas en un rango [start, end) para el calendario.
+// start/end son fechas "YYYY-MM-DD" interpretadas en America/Lima (ver lib/timezone).
+export async function GET(req: Request) {
+  const auth = await requireSession();
+  if (auth) return auth;
+
+  const url = new URL(req.url);
+  const startStr = url.searchParams.get("start");
+  const endStr = url.searchParams.get("end");
+  const doctorId = url.searchParams.get("doctor_id") || undefined;
+
+  if (!startStr || !endStr) {
+    return NextResponse.json(
+      { error: "Bad Request", message: "Faltan los parámetros start y end (YYYY-MM-DD)." },
+      { status: 400 },
+    );
+  }
+
+  let startBound: Date;
+  let endBound: Date;
+  try {
+    startBound = parseDateInLima(startStr).toUTC().toJSDate();
+    endBound = parseDateInLima(endStr).toUTC().toJSDate();
+  } catch {
+    return NextResponse.json(
+      { error: "Bad Request", message: "Formato de fecha inválido." },
+      { status: 400 },
+    );
+  }
+
+  const where: Record<string, unknown> = {
+    startAt: { gte: startBound, lt: endBound },
+  };
+  if (doctorId) where.doctorId = doctorId;
+
+  const appointments = await prisma.appointment.findMany({
+    where,
+    include: { doctor: true, patient: true },
+    orderBy: { startAt: "asc" },
+  });
+
+  return NextResponse.json({ appointments });
+}
+
 const CreateBody = z.object({
   patientId: z.string().min(1),
   doctorId: z.string().min(1),
