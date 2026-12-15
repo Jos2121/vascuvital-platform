@@ -1,7 +1,12 @@
-// prisma/seed.ts — Datos semilla de Vascuvital (100% idempotente con upsert).
+// prisma/seed.ts — Datos semilla de Vascuvital (NO destructivo).
 // Ejecutar con: `npx tsx prisma/seed.ts`
 // Crea: admin inicial, doctores, horarios, feriados 2026 y KnowledgeItems.
 // SPEC.md §3 (reglas de negocio), §4 (esquema), §7 (KnowledgeItems).
+//
+// POLÍTICA NO DESTRUCTIVA: si un registro ya existe, se RESPETA (no se pisa).
+// Esto permite editar datos desde el panel sin que un redeploy los pierda.
+// Para forzar re-siembra de feriados: SEED_FORCE_HOLIDAYS=1 tsx prisma/seed.ts.
+// Para forzar re-siembra de TODO, elimina los registros desde el panel primero.
 
 import { PrismaClient, ShiftLabel } from "@prisma/client";
 import bcrypt from "bcryptjs";
@@ -9,15 +14,21 @@ import bcrypt from "bcryptjs";
 const prisma = new PrismaClient();
 
 // ── Admin inicial (SPEC §6 + §3) ──────────────────────────────────────────────
+// NO destructivo: solo crea el admin si no existe. Si ya existe, NO pisa su
+// password ni su nombre (respeta ediciones hechas desde el panel).
 async function seedAdmin() {
   const email = process.env.ADMIN_EMAIL ?? "admin@vascuvital.com";
   const password = process.env.ADMIN_PASSWORD ?? "AdminVascuvital2026!";
   const passwordHash = await bcrypt.hash(password, 10);
 
-  await prisma.user.upsert({
-    where: { email },
-    update: { passwordHash, name: "Administrador Vascuvital" },
-    create: {
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    console.log(`✓ Admin ya existe: ${email} (no se sobreescribe)`);
+    return;
+  }
+
+  await prisma.user.create({
+    data: {
       email,
       passwordHash,
       name: "Administrador Vascuvital",
@@ -25,7 +36,7 @@ async function seedAdmin() {
     },
   });
 
-  console.log(`✓ Admin listo: ${email}`);
+  console.log(`✓ Admin creado: ${email}`);
 }
 
 // ── Doctores + horarios (SPEC §3) ─────────────────────────────────────────────
@@ -81,21 +92,44 @@ const DOCTORS: DoctorSeed[] = [
   },
 ];
 
+// NO destructivo: si el doctor ya existe, NO se sobreescriben sus datos
+// (respeta ediciones hechas desde el panel: nombre, especialidad, CMP, RNE,
+// duración de slot, bookingTemplateKey, color, estado).
+// Los horarios solo se crean si el doctor NO tiene ninguno; si ya tiene
+// horarios (creados/editados desde el panel), se respetan.
 async function seedDoctors() {
   for (const d of DOCTORS) {
-    const doctor = await prisma.doctor.upsert({
-      where: { slug: d.slug },
-      update: {
-        name: d.name,
-        specialty: d.specialty,
-        cmp: d.cmp,
-        rne: d.rne,
-        slotDurationMin: d.slotDurationMin,
-        bookingTemplateKey: d.bookingTemplateKey,
-        colorHex: d.colorHex,
-        isActive: true,
-      },
-      create: {
+    const existing = await prisma.doctor.findUnique({ where: { slug: d.slug } });
+
+    if (existing) {
+      // Doctor ya existe: respetar datos del panel. Solo aseguramos horarios
+      // si el doctor no tiene ninguno registrado.
+      const scheduleCount = await prisma.doctorSchedule.count({
+        where: { doctorId: existing.id },
+      });
+      if (scheduleCount === 0) {
+        for (const s of d.schedules) {
+          await prisma.doctorSchedule.create({
+            data: {
+              doctorId: existing.id,
+              dayOfWeek: s.dayOfWeek,
+              startTime: s.startTime,
+              endTime: s.endTime,
+              shiftLabel: s.shiftLabel,
+              isActive: true,
+            },
+          });
+        }
+        console.log(`✓ Doctor ya existe: ${d.name} (${d.schedules.length} turnos sembrados)`);
+      } else {
+        console.log(`✓ Doctor ya existe: ${d.name} (${scheduleCount} turnos preservados del panel)`);
+      }
+      continue;
+    }
+
+    // Doctor nuevo: crear con datos del seed.
+    const doctor = await prisma.doctor.create({
+      data: {
         slug: d.slug,
         name: d.name,
         specialty: d.specialty,
@@ -108,8 +142,6 @@ async function seedDoctors() {
       },
     });
 
-    // Horarios: eliminar los existentes y recrear (idempotente en contenido).
-    await prisma.doctorSchedule.deleteMany({ where: { doctorId: doctor.id } });
     for (const s of d.schedules) {
       await prisma.doctorSchedule.create({
         data: {
@@ -123,7 +155,7 @@ async function seedDoctors() {
       });
     }
 
-    console.log(`✓ Doctor: ${d.name} (${d.schedules.length} turnos)`);
+    console.log(`✓ Doctor creado: ${d.name} (${d.schedules.length} turnos)`);
   }
 }
 
@@ -141,11 +173,23 @@ const HOLIDAYS_2026: { date: string; reason: string }[] = [
 ];
 
 // Feriados: ScheduleException no tiene un campo único utilizable para upsert
-// (doctorId es nullable → una compuesta [date, doctorId, type] no sirve con NULL).
-// Se garantiza idempotencia eliminando los registros existentes del mismo
-// par (date, type=HOLIDAY) y recreándolos; ejecutar N veces deja el mismo estado.
+// (doctorId es nullable → una compuesta [date, type] no sirve con NULL).
+// COMPORTAMIENTO: solo se siembran feriados del 2026 si NO existe ninguno
+// ya marcado como HOLIDAY global. Si ya hay feriados (agregados manualmente
+// o por un seed anterior), se respetan. Para forzar refrescar la lista de
+// feriados, elimina los feriados desde el panel o corre con SEED_FORCE_HOLIDAYS=1.
 async function seedHolidays() {
-  // Limpia feriados semilla previos (solo HOLIDAY globales, doctorId null).
+  if (process.env.SEED_FORCE_HOLIDAYS !== "1") {
+    const existing = await prisma.scheduleException.count({
+      where: { type: "HOLIDAY", doctorId: null },
+    });
+    if (existing > 0) {
+      console.log(`✓ Feriados ya existen: ${existing} (preservados del panel)`);
+      return;
+    }
+  }
+
+  // Modo forzado (SEED_FORCE_HOLIDAYS=1): limpia y recrea feriados semilla.
   await prisma.scheduleException.deleteMany({
     where: { type: "HOLIDAY", doctorId: null },
   });
@@ -313,19 +357,20 @@ const KNOWLEDGE: KnowledgeSeed[] = [
   },
 ];
 
+// NO destructivo: si el KnowledgeItem ya existe (por key), NO se sobreescriben
+// sus datos (description, mediaUrl, aliases, etc.). Respeta ediciones hechas
+// desde el panel. Si el item no existe, se crea con los valores del seed.
 async function seedKnowledge() {
+  let created = 0;
+  let preserved = 0;
   for (const k of KNOWLEDGE) {
-    await prisma.knowledgeItem.upsert({
-      where: { key: k.key },
-      update: {
-        aliases: k.aliases,
-        title: k.title,
-        description: k.description,
-        mediaType: k.mediaType,
-        mediaUrl: k.mediaUrl,
-        isActive: true,
-      },
-      create: {
+    const existing = await prisma.knowledgeItem.findUnique({ where: { key: k.key } });
+    if (existing) {
+      preserved++;
+      continue;
+    }
+    await prisma.knowledgeItem.create({
+      data: {
         key: k.key,
         aliases: k.aliases,
         title: k.title,
@@ -335,8 +380,9 @@ async function seedKnowledge() {
         isActive: true,
       },
     });
+    created++;
   }
-  console.log(`✓ KnowledgeItems: ${KNOWLEDGE.length}`);
+  console.log(`✓ KnowledgeItems: ${created} creados, ${preserved} preservados (total seed: ${KNOWLEDGE.length})`);
 }
 
 async function main() {
