@@ -382,14 +382,26 @@ export function mapScheduleEntry(s: DoctorSchedule & { doctor: Doctor }): Schedu
 }
 
 export function mapExceptionEntry(e: ScheduleException): ExceptionEntry {
+  // `date` es @db.Date (sin zona horaria). Prisma lo devuelve como JS Date a
+  // medianoche UTC. NO se le debe aplicar zona Lima (UTC-5) porque desplazaría
+  // la fecha un día hacia atrás. Se extrae el YYYY-MM-DD directamente del
+  // Date UTC para preservar la fecha exacta que se guardó.
   return {
-    date: DateTime.fromJSDate(e.date, { zone: LIMA_TZ }).toFormat("yyyy-MM-dd"),
+    date: extractDateString(e.date),
     doctorId: e.doctorId,
     type: e.type,
     startTime: e.startTime,
     endTime: e.endTime,
     reason: e.reason,
   };
+}
+
+/** Extrae "YYYY-MM-DD" de un Date (interpretado como fecha UTC pura, sin zona). */
+function extractDateString(d: Date): string {
+  const yyyy = d.getUTCFullYear();
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
 }
 
 export function mapBookedSlot(a: Appointment): BookedSlot {
