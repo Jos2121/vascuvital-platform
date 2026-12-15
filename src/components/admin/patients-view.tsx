@@ -77,6 +77,10 @@ export function PatientsView() {
   const [editing, setEditing] = useState<Patient | null>(null);
   const [history, setHistory] = useState<Appointment[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const PAGE_SIZE = 10;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   // Modal crear paciente
   const [createOpen, setCreateOpen] = useState(false);
@@ -110,11 +114,13 @@ export function PatientsView() {
     const params = new URLSearchParams();
     if (q) params.set("q", q);
     if (mode) params.set("mode", mode);
+    params.set("page", String(page));
     const res = await fetch(`/api/admin/patients?${params}`);
     const data = await res.json();
     setPatients(data.patients ?? []);
+    setTotal(data.total ?? 0);
     setLoading(false);
-  }, [q, mode]);
+  }, [q, mode, page]);
 
   useEffect(() => {
     const t = setTimeout(load, 300);
@@ -289,13 +295,13 @@ export function PatientsView() {
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={(e) => { setQ(e.target.value); setPage(1); }}
             placeholder="Buscar por nombre o WhatsApp ID…"
             className="pl-10"
           />
         </div>
         <div className="w-40">
-          <Select value={mode} onChange={(e) => setMode(e.target.value)}>
+          <Select value={mode} onChange={(e) => { setMode(e.target.value); setPage(1); }}>
             <option value="">Todos</option>
             <option value="IA">IA</option>
             <option value="HUMANO">Humano</option>
@@ -385,6 +391,21 @@ export function PatientsView() {
               ))}
             </tbody>
           </table>
+        </div>
+      </div>
+
+      {/* Paginación */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          {loading ? "Cargando…" : `${total} paciente${total === 1 ? "" : "s"} · página ${page} de ${totalPages}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1 || loading}>
+            Anterior
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages || loading}>
+            Siguiente
+          </Button>
         </div>
       </div>
 

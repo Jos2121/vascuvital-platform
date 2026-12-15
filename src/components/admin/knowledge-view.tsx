@@ -25,12 +25,17 @@ export function KnowledgeView() {
   const [items, setItems] = useState<Item[]>([]);
   const [editing, setEditing] = useState<Item | null>(null);
   const [open, setOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const PAGE_SIZE = 8;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   const load = useCallback(async () => {
-    const res = await fetch("/api/admin/knowledge");
+    const res = await fetch(`/api/admin/knowledge?page=${page}`);
     const data = await res.json();
     setItems(data.items ?? []);
-  }, []);
+    setTotal(data.total ?? 0);
+  }, [page]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -69,12 +74,14 @@ export function KnowledgeView() {
       });
     }
     setOpen(false);
+    setPage(1);
     load();
   }
 
   async function remove(id: string) {
     if (!confirm("¿Eliminar este item?")) return;
     await fetch(`/api/admin/knowledge/${id}`, { method: "DELETE" });
+    setPage(1);
     load();
   }
 
@@ -123,6 +130,21 @@ export function KnowledgeView() {
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Paginación */}
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm text-slate-500">
+          {`${total} item${total === 1 ? "" : "s"} · página ${page} de ${totalPages}`}
+        </p>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={page <= 1}>
+            Anterior
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.min(totalPages, p + 1))} disabled={page >= totalPages}>
+            Siguiente
+          </Button>
+        </div>
       </div>
 
       {/* Modal editar/crear */}

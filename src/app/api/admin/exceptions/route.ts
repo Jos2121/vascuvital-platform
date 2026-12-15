@@ -15,14 +15,24 @@ const CreateBody = z.object({
   reason: z.string().nullable().optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireSession();
   if (auth) return auth;
-  const exceptions = await prisma.scheduleException.findMany({
-    include: { doctor: true },
-    orderBy: { date: "asc" },
-  });
-  return NextResponse.json({ exceptions });
+  const url = new URL(req.url);
+  const PAGE_SIZE = 10;
+  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const skip = (page - 1) * PAGE_SIZE;
+
+  const [exceptions, total] = await Promise.all([
+    prisma.scheduleException.findMany({
+      include: { doctor: true },
+      orderBy: { date: "asc" },
+      skip,
+      take: PAGE_SIZE,
+    }),
+    prisma.scheduleException.count(),
+  ]);
+  return NextResponse.json({ exceptions, total, page, pageSize: PAGE_SIZE });
 }
 
 export async function POST(req: Request) {

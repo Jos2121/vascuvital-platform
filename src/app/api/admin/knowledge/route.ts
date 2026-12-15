@@ -16,11 +16,23 @@ const Body = z.object({
   isActive: z.boolean().optional(),
 });
 
-export async function GET() {
+export async function GET(req: Request) {
   const auth = await requireSession();
   if (auth) return auth;
-  const items = await prisma.knowledgeItem.findMany({ orderBy: { key: "asc" } });
-  return NextResponse.json({ items });
+  const url = new URL(req.url);
+  const PAGE_SIZE = 8;
+  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const skip = (page - 1) * PAGE_SIZE;
+
+  const [items, total] = await Promise.all([
+    prisma.knowledgeItem.findMany({
+      orderBy: { key: "asc" },
+      skip,
+      take: PAGE_SIZE,
+    }),
+    prisma.knowledgeItem.count(),
+  ]);
+  return NextResponse.json({ items, total, page, pageSize: PAGE_SIZE });
 }
 
 export async function POST(req: Request) {

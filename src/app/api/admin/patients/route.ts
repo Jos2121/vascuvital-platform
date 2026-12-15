@@ -24,6 +24,9 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const q = url.searchParams.get("q")?.trim() ?? "";
   const mode = url.searchParams.get("mode"); // IA | HUMANO | null
+  const PAGE_SIZE = 10;
+  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const skip = (page - 1) * PAGE_SIZE;
 
   const where: Record<string, unknown> = {};
   if (q) {
@@ -40,10 +43,13 @@ export async function GET(req: Request) {
   const patients = await prisma.patient.findMany({
     where,
     orderBy: { updatedAt: "desc" },
-    take: 500,
+    skip,
+    take: PAGE_SIZE,
   });
 
-  return NextResponse.json({ patients });
+  const total = await prisma.patient.count({ where });
+
+  return NextResponse.json({ patients, total, page, pageSize: PAGE_SIZE });
 }
 
 // POST /api/admin/patients — Crea un paciente de forma manual desde el panel.

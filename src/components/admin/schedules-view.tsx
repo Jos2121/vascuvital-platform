@@ -28,6 +28,10 @@ const EXC_LABEL: Record<string, string> = { HOLIDAY: "Feriado", DAY_OFF: "Día l
 export function SchedulesView() {
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [exceptions, setExceptions] = useState<Exception[]>([]);
+  const [excPage, setExcPage] = useState(1);
+  const [excTotal, setExcTotal] = useState(0);
+  const EXC_PAGE_SIZE = 10;
+  const excTotalPages = Math.max(1, Math.ceil(excTotal / EXC_PAGE_SIZE));
 
   // ── Modal: Añadir médico ──────────────────────────────────────────────
   const [doctorModalOpen, setDoctorModalOpen] = useState(false);
@@ -51,11 +55,13 @@ export function SchedulesView() {
   const load = useCallback(async () => {
     const [dRes, eRes] = await Promise.all([
       fetch("/api/admin/doctors"),
-      fetch("/api/admin/exceptions"),
+      fetch(`/api/admin/exceptions?page=${excPage}`),
     ]);
     setDoctors((await dRes.json()).doctors ?? []);
-    setExceptions((await eRes.json()).exceptions ?? []);
-  }, []);
+    const eData = await eRes.json();
+    setExceptions(eData.exceptions ?? []);
+    setExcTotal(eData.total ?? 0);
+  }, [excPage]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -198,11 +204,13 @@ export function SchedulesView() {
       return;
     }
     setExcModalOpen(false);
+    setExcPage(1);
     load();
   }
 
   async function deleteException(id: string) {
     await fetch(`/api/admin/exceptions/${id}`, { method: "DELETE" });
+    setExcPage(1);
     load();
   }
 
@@ -329,6 +337,21 @@ export function SchedulesView() {
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Paginación de excepciones */}
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-sm text-slate-500">
+            {`${excTotal} excepción${excTotal === 1 ? "" : "es"} · página ${excPage} de ${excTotalPages}`}
+          </p>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" onClick={() => setExcPage((p) => Math.max(1, p - 1))} disabled={excPage <= 1}>
+              Anterior
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setExcPage((p) => Math.min(excTotalPages, p + 1))} disabled={excPage >= excTotalPages}>
+              Siguiente
+            </Button>
           </div>
         </div>
       </div>
