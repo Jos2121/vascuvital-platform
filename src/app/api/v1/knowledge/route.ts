@@ -1,7 +1,10 @@
 // GET /api/v1/knowledge?q=... SPEC.md §5.
 // Búsqueda normalizada por key, aliases y palabras. Respuesta 200:
-// { found: true, key, description, media_type, media_url } o
-// { found: false, message }.
+//   Con media: { found, key, media_tag } — etiqueta [MEDIA:...] armada lista
+//              para que el LLM la copie textual (sin description/media_url
+//              separados, para minimizar tokens y evitar parafraseo).
+//   Sin media: { found, key, description } — texto plano para citar.
+// Si no se encuentra: { found: false, message }.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -34,17 +37,25 @@ export async function GET(req: Request) {
     return NextResponse.json(result, { status: 200 });
   }
 
-  // Forma exacta del contrato SPEC (sin campos internos).
-  // Incluye `media_tag`: la etiqueta [MEDIA: ...] ya armada lista para que
-  // el agente la copie textual en su respuesta, evitando que el LLM tenga
-  // que construirla (fuente común de errores con descripciones largas).
+  // Respuesta optimizada para LLMs pequeños:
+  // - Si hay media (image/video/audio): devuelve SOLO `media_tag` (la etiqueta
+  //   ya armada lista para copiar). Omite description/media_type/media_url
+  //   para reducir tokens y evitar que el LLM "se maree" con texto largo
+  //   e intente parafrasear/resumir (causa del bug donde el agente devolvía \n).
+  // - Si NO hay media: devuelve `description` (texto plano para que el LLM
+  //   lo cite) sin la etiqueta.
+  if (result.media_type && result.media_url) {
+    return NextResponse.json({
+      found: true,
+      key: result.key,
+      media_tag: buildMediaTag(result.media_type, result.media_url, result.description),
+    });
+  }
+
   return NextResponse.json({
     found: true,
     key: result.key,
     description: result.description,
-    media_type: result.media_type,
-    media_url: result.media_url,
-    media_tag: buildMediaTag(result.media_type, result.media_url, result.description),
   });
 }
 
