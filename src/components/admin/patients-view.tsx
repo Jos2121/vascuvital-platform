@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Search, History, UserPlus, Users, XCircle, Trash2 } from "lucide-react";
+import { Search, History, UserPlus, Users, XCircle, Trash2, Pencil } from "lucide-react";
 
 interface Patient {
   id: string;
@@ -23,6 +23,7 @@ interface Patient {
   followup3: string;
   reminderStatus: string;
   nextAppointmentAt: string | null;
+  notes: string | null;
 }
 
 interface Appointment {
@@ -56,6 +57,17 @@ const EMPTY_FORM: CreateForm = {
   notes: "",
 };
 
+type EditForm = {
+  fullName: string;
+  whatsappName: string;
+  attentionMode: "IA" | "HUMANO";
+  followup1: string;
+  followup2: string;
+  followup3: string;
+  reminderStatus: string;
+  notes: string;
+};
+
 export function PatientsView() {
   const [patients, setPatients] = useState<Patient[]>([]);
   const [q, setQ] = useState("");
@@ -75,6 +87,21 @@ export function PatientsView() {
   const [deleteTarget, setDeleteTarget] = useState<Patient | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  // Editar paciente
+  const [editTarget, setEditTarget] = useState<Patient | null>(null);
+  const [editForm, setEditForm] = useState<EditForm>({
+    fullName: "",
+    whatsappName: "",
+    attentionMode: "IA",
+    followup1: "",
+    followup2: "",
+    followup3: "",
+    reminderStatus: "",
+    notes: "",
+  });
+  const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -182,6 +209,53 @@ export function PatientsView() {
     load();
   }
 
+  function openEdit(p: Patient) {
+    setEditTarget(p);
+    setEditForm({
+      fullName: p.fullName ?? "",
+      whatsappName: p.whatsappName ?? "",
+      attentionMode: p.attentionMode,
+      followup1: p.followup1,
+      followup2: p.followup2,
+      followup3: p.followup3,
+      reminderStatus: p.reminderStatus,
+      notes: p.notes ?? "",
+    });
+    setEditError(null);
+  }
+
+  async function saveEdit() {
+    if (!editTarget) return;
+    setEditSaving(true);
+    setEditError(null);
+    const res = await fetch(`/api/admin/patients/${editTarget.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        fullName: editForm.fullName || null,
+        whatsappName: editForm.whatsappName || null,
+        attentionMode: editForm.attentionMode,
+        followup1: editForm.followup1,
+        followup2: editForm.followup2,
+        followup3: editForm.followup3,
+        reminderStatus: editForm.reminderStatus,
+        notes: editForm.notes || null,
+      }),
+    });
+    setEditSaving(false);
+    if (res.status === 400) {
+      const data = await res.json().catch(() => null);
+      setEditError(data?.message ?? "Datos inválidos.");
+      return;
+    }
+    if (!res.ok) {
+      setEditError("Error al guardar los cambios.");
+      return;
+    }
+    setEditTarget(null);
+    load();
+  }
+
   return (
     <div className="space-y-6">
       {/* Encabezado */}
@@ -276,6 +350,16 @@ export function PatientsView() {
                       <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-blue-600">
                         <History className="h-3.5 w-3.5" />
                         Historial
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openEdit(p)}
+                        className="gap-1.5 text-slate-500 hover:text-blue-600"
+                        aria-label="Editar paciente"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        Editar
                       </Button>
                       <Button
                         variant="ghost"
@@ -402,6 +486,119 @@ export function PatientsView() {
             </Button>
           </DialogFooter>
         </DialogContent>
+      </Dialog>
+
+      {/* Modal editar paciente */}
+      <Dialog open={!!editTarget} onOpenChange={(o) => { if (!o) { setEditTarget(null); setEditError(null); } }}>
+        {editTarget && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Pencil className="h-4 w-4 text-blue-600" /> Editar paciente
+              </DialogTitle>
+              <DialogDescription>
+                Modifica los datos del paciente. El número de WhatsApp no se puede cambiar una vez creado.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4">
+              <div className="space-y-2">
+                <Label>WhatsApp (número)</Label>
+                <Input value={editTarget.waId} disabled className="bg-slate-50 text-slate-500" />
+                <p className="text-xs text-slate-400">El identificador de WhatsApp no es editable.</p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <Label>Nombre completo</Label>
+                  <Input
+                    value={editForm.fullName}
+                    onChange={(e) => setEditForm({ ...editForm, fullName: e.target.value })}
+                    placeholder="Ej. María García"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Nombre de WhatsApp</Label>
+                  <Input
+                    value={editForm.whatsappName}
+                    onChange={(e) => setEditForm({ ...editForm, whatsappName: e.target.value })}
+                    placeholder="Opcional"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Modo de atención</Label>
+                <Select
+                  value={editForm.attentionMode}
+                  onChange={(e) => setEditForm({ ...editForm, attentionMode: e.target.value as "IA" | "HUMANO" })}
+                >
+                  <option value="IA">IA</option>
+                  <option value="HUMANO">Humano</option>
+                </Select>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div className="space-y-2">
+                  <Label>Seg. 1</Label>
+                  <Input
+                    value={editForm.followup1}
+                    onChange={(e) => setEditForm({ ...editForm, followup1: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Seg. 2</Label>
+                  <Input
+                    value={editForm.followup2}
+                    onChange={(e) => setEditForm({ ...editForm, followup2: e.target.value })}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Seg. 3</Label>
+                  <Input
+                    value={editForm.followup3}
+                    onChange={(e) => setEditForm({ ...editForm, followup3: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Recordatorio</Label>
+                <Input
+                  value={editForm.reminderStatus}
+                  onChange={(e) => setEditForm({ ...editForm, reminderStatus: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label>Notas</Label>
+                <Textarea
+                  value={editForm.notes}
+                  onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                  placeholder="Opcional — antecedentes, observaciones, etc."
+                  rows={3}
+                  className="min-h-[80px]"
+                />
+              </div>
+
+              {editError && (
+                <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">
+                  <XCircle className="h-4 w-4 shrink-0" /> {editError}
+                </p>
+              )}
+            </div>
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setEditTarget(null); setEditError(null); }} disabled={editSaving}>
+                Cancelar
+              </Button>
+              <Button onClick={saveEdit} disabled={editSaving} className="gap-1.5">
+                <Pencil className="h-3.5 w-3.5" />
+                {editSaving ? "Guardando…" : "Guardar cambios"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
 
       {/* Modal eliminar paciente */}
