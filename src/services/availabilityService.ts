@@ -177,9 +177,20 @@ function computeShiftsForDate(input: ComputeInput): ComputeResult {
     }
   }
 
-  // 2) Horarios recurrentes activos para el día de la semana.
+  // 2) Excepciones CUSTOM_SHIFT para esta fecha (turnos especiales puntuales
+  //    que reemplazan el horario recurrente de un doctor ese día). Se evalúan
+  //    ANTES del corte de "no hay horario recurrente" porque un doctor puede
+  //    tener un turno especial un día que normalmente no atiende.
+  const customShiftsForDay = dayExceptions.filter(
+    (e) => e.type === "CUSTOM_SHIFT" && e.startTime && e.endTime,
+  );
+
+  // 3) Horarios recurrentes activos para el día de la semana.
   const daySchedules = schedules.filter((s) => s.dayOfWeek === dow && s.isActive);
-  if (daySchedules.length === 0) {
+
+  // Si no hay horario recurrente Y no hay CUSTOM_SHIFT para ningún doctor ese
+  // día, entonces efectivamente no hay atención.
+  if (daySchedules.length === 0 && customShiftsForDay.length === 0) {
     return {
       shifts: [],
       status: "NO_ATTENTION",
@@ -196,6 +207,15 @@ function computeShiftsForDate(input: ComputeInput): ComputeResult {
   const schedulesByDoctor = new Map<string, ScheduleEntry[]>();
   for (const sched of daySchedules) {
     getOrInit(schedulesByDoctor, sched.doctorId).push(sched);
+  }
+
+  // Asegurar que los doctores con CUSTOM_SHIFT ese día también entren al loop
+  // aunque no tengan horario recurrente (p. ej. un turno especial un jueves
+  // cuando el doctor normalmente no atiende los jueves).
+  for (const e of customShiftsForDay) {
+    if (e.doctorId && !schedulesByDoctor.has(e.doctorId)) {
+      schedulesByDoctor.set(e.doctorId, []);
+    }
   }
 
   for (const [doctorId, docSchedules] of schedulesByDoctor) {
