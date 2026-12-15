@@ -260,7 +260,7 @@ export function CalendarView() {
 
   const calendarOptions: ComponentProps<typeof FullCalendar> = {
     plugins: [dayGridPlugin, timeGridPlugin, interactionPlugin, breezyTheme],
-    initialView: "timeGridWeek",
+    initialView: "dayGridMonth",
     locale: esLocale,
     timeZone: "America/Lima",
     headerToolbar: {
@@ -606,9 +606,61 @@ export function CalendarView() {
       </div>
 
       {/* ── Calendario ─────────────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm">
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm vascuvital-calendar">
         <FullCalendar ref={setCalendarRef} {...calendarOptions} />
       </div>
+
+      {/* Estilos para reforzar las líneas/bordes del calendario en mes, semana y día.
+          Sobreescribe el theme breezy (que tiene bordes muy sutiles). */}
+      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+      <style jsx global>{`
+        .vascuvital-calendar .fc {
+          --fc-border-color: #cbd5e1; /* slate-300 — bordes más visibles */
+          --fc-page-bg-color: #ffffff;
+        }
+        /* Bordes de celdas más marcados en todas las vistas */
+        .vascuvital-calendar .fc .fc-scrollgrid,
+        .vascuvital-calendar .fc .fc-scrollgrid table,
+        .vascuvital-calendar .fc .fc-scrollgrid table th,
+        .vascuvital-calendar .fc .fc-scrollgrid table td {
+          border-color: var(--fc-border-color);
+        }
+        .vascuvital-calendar .fc .fc-col-header-cell {
+          border-color: var(--fc-border-color);
+          background: #f8fafc; /* slate-50 */
+        }
+        .vascuvital-calendar .fc .fc-daygrid-day,
+        .vascuvital-calendar .fc .fc-timegrid-slot,
+        .vascuvital-calendar .fc .fc-timegrid-col {
+          border-color: var(--fc-border-color);
+        }
+        /* Líneas horarias más visibles en vista semana/día */
+        .vascuvital-calendar .fc .fc-timegrid-slot-lane,
+        .vascuvital-calendar .fc .fc-timegrid-slot {
+          border-color: #e2e8f0; /* slate-200 — más visible que el default */
+        }
+        /* Línea separadora entre el header y el cuerpo más marcada */
+        .vascuvital-calendar .fc .fc-scrollgrid-section-header > th {
+          border-color: var(--fc-border-color);
+          border-bottom-width: 2px;
+        }
+        /* Resaltar el día actual */
+        .vascuvital-calendar .fc .fc-day-today {
+          background: #ecfdf5 !important; /* emerald-50 — coherente con la paleta del panel */
+        }
+        .vascuvital-calendar .fc .fc-day-today .fc-col-header-cell-cushion,
+        .vascuvital-calendar .fc .fc-timegrid-col.fc-day-today .fc-timegrid-col-frame {
+          background: #f0fdfa; /* teal-50 sutil */
+        }
+        /* Bordes entre celdas del mes más definidos */
+        .vascuvital-calendar .fc-daygrid-day-frame {
+          border-bottom: 1px solid #e2e8f0;
+        }
+        /* Separador de semanas más marcado */
+        .vascuvital-calendar .fc .fc-daygrid-day-top {
+          border-bottom: 1px dashed #e2e8f0;
+        }
+      `}</style>
 
       {/* ── Modal crear cita ──────────────────────────────────────────────── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
