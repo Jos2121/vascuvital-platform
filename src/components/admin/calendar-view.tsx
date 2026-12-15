@@ -615,7 +615,7 @@ export function CalendarView() {
       {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <style jsx global>{`
         .vascuvital-calendar .fc {
-          --fc-border-color: #cbd5e1; /* slate-300 — bordes más visibles */
+          --fc-border-color: #94a3b8 !important; /* slate-400 — bordes bien visibles */
           --fc-page-bg-color: #ffffff;
         }
         /* Bordes de celdas más marcados en todas las vistas */
@@ -623,42 +623,64 @@ export function CalendarView() {
         .vascuvital-calendar .fc .fc-scrollgrid table,
         .vascuvital-calendar .fc .fc-scrollgrid table th,
         .vascuvital-calendar .fc .fc-scrollgrid table td {
-          border-color: var(--fc-border-color);
+          border-color: var(--fc-border-color) !important;
+          border-width: 1px !important;
         }
         .vascuvital-calendar .fc .fc-col-header-cell {
-          border-color: var(--fc-border-color);
-          background: #f8fafc; /* slate-50 */
+          border-color: var(--fc-border-color) !important;
+          background: #f1f5f9 !important; /* slate-100 */
         }
-        .vascuvital-calendar .fc .fc-daygrid-day,
+        .vascuvital-calendar .fc .fc-daygrid-day {
+          border-color: var(--fc-border-color) !important;
+        }
+        /* Líneas horarias MÁS visibles en vista semana/día (slots de tiempo) */
         .vascuvital-calendar .fc .fc-timegrid-slot,
-        .vascuvital-calendar .fc .fc-timegrid-col {
-          border-color: var(--fc-border-color);
+        .vascuvital-calendar .fc .fc-timegrid-slot-lane {
+          border-color: #cbd5e1 !important; /* slate-300 */
+          border-top-width: 1px !important;
+          border-top-style: solid !important;
         }
-        /* Líneas horarias más visibles en vista semana/día */
-        .vascuvital-calendar .fc .fc-timegrid-slot-lane,
-        .vascuvital-calendar .fc .fc-timegrid-slot {
-          border-color: #e2e8f0; /* slate-200 — más visible que el default */
+        /* Líneas horarias marcadas (cada hora) — refuerzo adicional */
+        .vascuvital-calendar .fc .fc-timegrid-slot[data-time]:not([data-time*=":00"]) {
+          border-color: #e2e8f0 !important; /* slate-200 — más sutil para los :20 :40 */
+        }
+        .vascuvital-calendar .fc .fc-timegrid-slot[data-time$=":00:00"] {
+          border-color: #94a3b8 !important; /* slate-400 — borde más fuerte en las horas en punto */
+          border-top-width: 1.5px !important;
+        }
+        /* Líneas verticales entre columnas de días (semana/día) */
+        .vascuvital-calendar .fc .fc-timegrid-col,
+        .vascuvital-calendar .fc .fc-timegrid-col-frame {
+          border-color: var(--fc-border-color) !important;
+          border-left-width: 1px !important;
+        }
+        /* Borde izquierdo del eje horario (columna de horas) */
+        .vascuvital-calendar .fc .fc-timegrid-axis {
+          border-color: var(--fc-border-color) !important;
+        }
+        .vascuvital-calendar .fc .fc-timegrid-axis-frame {
+          border-color: var(--fc-border-color) !important;
         }
         /* Línea separadora entre el header y el cuerpo más marcada */
         .vascuvital-calendar .fc .fc-scrollgrid-section-header > th {
-          border-color: var(--fc-border-color);
-          border-bottom-width: 2px;
+          border-color: var(--fc-border-color) !important;
+          border-bottom-width: 2px !important;
         }
         /* Resaltar el día actual */
         .vascuvital-calendar .fc .fc-day-today {
-          background: #ecfdf5 !important; /* emerald-50 — coherente con la paleta del panel */
+          background: #ecfdf5 !important; /* emerald-50 */
         }
         .vascuvital-calendar .fc .fc-day-today .fc-col-header-cell-cushion,
         .vascuvital-calendar .fc .fc-timegrid-col.fc-day-today .fc-timegrid-col-frame {
-          background: #f0fdfa; /* teal-50 sutil */
+          background: #f0fdfa !important;
         }
         /* Bordes entre celdas del mes más definidos */
         .vascuvital-calendar .fc-daygrid-day-frame {
-          border-bottom: 1px solid #e2e8f0;
+          border-bottom: 1px solid #cbd5e1 !important;
         }
         /* Separador de semanas más marcado */
         .vascuvital-calendar .fc .fc-daygrid-day-top {
-          border-bottom: 1px dashed #e2e8f0;
+          border-bottom: 1px dashed #cbd5e1 !important;
         }
       `}</style>
 
