@@ -32,6 +32,8 @@ import {
   Pencil,
   Trash2,
   Save,
+  Send,
+  Loader2,
 } from "lucide-react";
 
 type CalendarRef = { getApi: () => CalendarApi };
@@ -119,6 +121,11 @@ export function CalendarView() {
   // Confirmación de eliminación
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
+  // Recordatorio (botón directo en el modal, sin extensión)
+  const [reminderLoading, setReminderLoading] = useState(false);
+  const [reminderTemplates, setReminderTemplates] = useState<{ id: string; name: string }[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
 
   const loadDoctors = useCallback(async () => {
     const res = await fetch("/api/admin/doctors");
@@ -379,6 +386,50 @@ export function CalendarView() {
     setConfirmDelete(false);
     setDetailEvent(null);
     calendarRef.current?.getApi().refetchEvents();
+  }
+
+  // ── Recordatorio directo (sin extensión) ──────────────────────────────
+  // Llama al endpoint /api/admin/appointments/[id]/reminder para obtener el
+  // mensaje formateado y abre api.whatsapp.com/send?phone=...&text=...
+  // que en PC abre WhatsApp Web y en móvil abre la app de WhatsApp.
+  async function sendReminder() {
+    if (!detailEvent) return;
+    setReminderLoading(true);
+    try {
+      const params = selectedTemplateId ? `?templateId=${encodeURIComponent(selectedTemplateId)}` : "";
+      const res = await fetch(`/api/admin/appointments/${detailEvent.id}/reminder${params}`);
+      if (!res.ok) {
+        alert("Error al generar el recordatorio.");
+        return;
+      }
+      const data = await res.json();
+      // Cargar las plantillas disponibles si no se han cargado.
+      if (data.templates && reminderTemplates.length === 0) {
+        setReminderTemplates(data.templates);
+        setSelectedTemplateId(data.selectedTemplateId || data.templates[0]?.id || "");
+      }
+      // Abrir WhatsApp con el mensaje pre-cargado.
+      const waUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(data.patient.waId)}&text=${encodeURIComponent(data.message)}`;
+      window.open(waUrl, "_blank");
+    } catch (e) {
+      alert("Error al generar el recordatorio.");
+    } finally {
+      setReminderLoading(false);
+    }
+  }
+
+  // Cargar plantillas cuando se abre el modal de detalle.
+  async function loadReminderTemplates() {
+    if (!detailEvent || reminderTemplates.length > 0) return;
+    try {
+      const res = await fetch(`/api/admin/appointments/${detailEvent.id}/reminder`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.templates) {
+        setReminderTemplates(data.templates);
+        setSelectedTemplateId(data.selectedTemplateId || data.templates[0]?.id || "");
+      }
+    } catch {}
   }
 
   return (
@@ -690,6 +741,16 @@ export function CalendarView() {
                 <>
                   <Button variant="outline" size="sm" onClick={openEditMode} className="gap-1.5">
                     <Pencil className="h-3.5 w-3.5" /> Editar
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={sendReminder}
+                    disabled={reminderLoading}
+                    className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                  >
+                    {reminderLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                    Recordatorio
                   </Button>
                   <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")} className="gap-1.5">
                     <Check className="h-3.5 w-3.5" /> Completar
