@@ -29,6 +29,9 @@ import {
   Stethoscope,
   StickyNote,
   Clock,
+  Pencil,
+  Trash2,
+  Save,
 } from "lucide-react";
 
 type CalendarRef = { getApi: () => CalendarApi };
@@ -106,6 +109,16 @@ export function CalendarView() {
 
   // Modal de detalle (click en evento)
   const [detailEvent, setDetailEvent] = useState<AppointmentEvent | null>(null);
+
+  // Modo edición dentro del modal de detalle
+  const [editMode, setEditMode] = useState(false);
+  const [editForm, setEditForm] = useState({ patientId: "", doctorId: "", date: "", time: "", status: "CONFIRMED", notes: "" });
+  const [editError, setEditError] = useState<string | null>(null);
+  const [editSaving, setEditSaving] = useState(false);
+
+  // Confirmación de eliminación
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadDoctors = useCallback(async () => {
     const res = await fetch("/api/admin/doctors");
@@ -292,8 +305,78 @@ export function CalendarView() {
     calendarRef.current?.getApi().refetchEvents();
   }
 
-  async function cancelAppointment(id: string) {
-    await fetch(`/api/admin/appointments/${id}`, { method: "DELETE" });
+  // ── Edición de cita (modal detalle) ──────────────────────────────────────
+  /** Hora "HH:mm" (Lima) de un ISO. */
+  function limaTimeKey(iso: string): string {
+    return new Date(iso).toLocaleTimeString("en-CA", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false });
+  }
+
+  function openEditMode() {
+    if (!detailEvent) return;
+    setEditForm({
+      patientId: detailEvent.extendedProps.patientId,
+      doctorId: detailEvent.extendedProps.doctorId,
+      date: limaDateKey(detailEvent.start),
+      time: limaTimeKey(detailEvent.start),
+      status: detailEvent.extendedProps.status,
+      notes: detailEvent.extendedProps.notes ?? "",
+    });
+    setEditError(null);
+    setEditMode(true);
+  }
+
+  function closeEditMode() {
+    setEditMode(false);
+    setEditError(null);
+  }
+
+  async function saveEdit() {
+    if (!detailEvent) return;
+    if (!editForm.patientId || !editForm.doctorId || !editForm.date || !editForm.time) {
+      setEditError("Selecciona paciente, doctor, fecha y hora.");
+      return;
+    }
+    setEditSaving(true);
+    setEditError(null);
+    const res = await fetch(`/api/admin/appointments/${detailEvent.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        patientId: editForm.patientId,
+        doctorId: editForm.doctorId,
+        date: editForm.date,
+        startTime: editForm.time,
+        status: editForm.status,
+        notes: editForm.notes || null,
+      }),
+    });
+    setEditSaving(false);
+    if (res.status === 409) {
+      const data = await res.json();
+      setEditError(data.message ?? "Conflicto de horario.");
+      return;
+    }
+    if (!res.ok) {
+      setEditError("Error al guardar los cambios.");
+      return;
+    }
+    setEditMode(false);
+    setDetailEvent(null);
+    calendarRef.current?.getApi().refetchEvents();
+  }
+
+  // ── Eliminación física de cita ──────────────────────────────────────────
+  async function deleteAppointment() {
+    if (!detailEvent) return;
+    setDeleting(true);
+    const res = await fetch(`/api/admin/appointments/${detailEvent.id}`, { method: "DELETE" });
+    setDeleting(false);
+    if (!res.ok) {
+      setConfirmDelete(false);
+      alert("No se pudo eliminar la cita.");
+      return;
+    }
+    setConfirmDelete(false);
     setDetailEvent(null);
     calendarRef.current?.getApi().refetchEvents();
   }
@@ -453,84 +536,211 @@ export function CalendarView() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Modal detalle cita ────────────────────────────────────────────── */}
-      <Dialog open={!!detailEvent} onOpenChange={(o) => !o && setDetailEvent(null)}>
+      {/* ── Modal detalle / editar cita ──────────────────────────────────── */}
+      <Dialog open={!!detailEvent} onOpenChange={(o) => { if (!o) { setDetailEvent(null); setEditMode(false); setConfirmDelete(false); } }}>
         {detailEvent && (
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Detalle de cita</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                {editMode ? <><Pencil className="h-4 w-4" /> Editar cita</> : "Detalle de cita"}
+              </DialogTitle>
+              {editMode && <DialogDescription>Modifica los datos de la cita y guarda los cambios.</DialogDescription>}
             </DialogHeader>
 
-            <div className="space-y-4">
-              {/* Paciente */}
-              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
-                  <User className="h-5 w-5" />
+            {editMode ? (
+              /* ── Modo EDICIÓN ── */
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label>Fecha</Label>
+                    <Input
+                      type="date"
+                      value={editForm.date}
+                      onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>Hora</Label>
+                    <Input
+                      type="time"
+                      value={editForm.time}
+                      onChange={(e) => setEditForm({ ...editForm, time: e.target.value })}
+                    />
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Paciente</p>
-                  <p className="truncate text-base font-semibold text-slate-900">{detailEvent.extendedProps.patientName}</p>
-                </div>
-              </div>
 
-              {/* Doctor + fecha/hora */}
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-slate-200 p-4">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    <Stethoscope className="h-3.5 w-3.5" /> Doctor
-                  </p>
-                  <p className="mt-1.5 flex items-center gap-2 font-medium text-slate-900">
-                    <span className="h-2.5 w-2.5 rounded-full ring-2 ring-slate-100" style={{ background: detailDoctorColor }} />
-                    {detailEvent.extendedProps.doctorName}
-                  </p>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
+                  <Select value={editForm.patientId} onChange={(e) => setEditForm({ ...editForm, patientId: e.target.value })}>
+                    <option value="">Seleccionar paciente…</option>
+                    {patients.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.fullName ?? p.waId}
+                      </option>
+                    ))}
+                  </Select>
                 </div>
-                <div className="rounded-xl border border-slate-200 p-4">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    <Clock className="h-3.5 w-3.5" /> Fecha y hora
-                  </p>
-                  <p className="mt-1.5 font-medium capitalize text-slate-900">
-                    {new Date(detailEvent.start).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short", day: "numeric", month: "short" })}
-                  </p>
-                  <p className="text-sm text-slate-500">
-                    {new Date(detailEvent.start).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
-                    {" – "}
-                    {new Date(detailEvent.end).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
-                  </p>
-                </div>
-              </div>
 
-              {/* Estado */}
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Estado</span>
-                <Badge variant={STATUS_VARIANT[detailEvent.extendedProps.status] ?? "secondary"}>
-                  {STATUS_LABEL[detailEvent.extendedProps.status] ?? detailEvent.extendedProps.status}
-                </Badge>
-              </div>
-
-              {/* Notas */}
-              {detailEvent.extendedProps.notes && (
-                <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
-                  <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
-                    <StickyNote className="h-3.5 w-3.5" /> Notas
-                  </p>
-                  <p className="text-sm text-slate-700">{detailEvent.extendedProps.notes}</p>
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5"><Stethoscope className="h-3.5 w-3.5 text-slate-400" /> Doctor</Label>
+                  <Select value={editForm.doctorId} onChange={(e) => setEditForm({ ...editForm, doctorId: e.target.value })}>
+                    <option value="">Seleccionar doctor…</option>
+                    {doctors.map((d) => (
+                      <option key={d.id} value={d.id}>{d.name}</option>
+                    ))}
+                  </Select>
                 </div>
-              )}
-            </div>
+
+                <div className="space-y-2">
+                  <Label>Estado</Label>
+                  <Select value={editForm.status} onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}>
+                    <option value="CONFIRMED">Confirmada</option>
+                    <option value="COMPLETED">Completada</option>
+                    <option value="CANCELLED">Cancelada</option>
+                    <option value="NO_SHOW">No asistió</option>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label className="flex items-center gap-1.5"><StickyNote className="h-3.5 w-3.5 text-slate-400" /> Notas</Label>
+                  <Textarea
+                    value={editForm.notes}
+                    onChange={(e) => setEditForm({ ...editForm, notes: e.target.value })}
+                    placeholder="Opcional — motivo de consulta, indicaciones, etc."
+                    rows={3}
+                    className="min-h-[80px]"
+                  />
+                </div>
+
+                {editError && (
+                  <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">
+                    <XCircle className="h-4 w-4 shrink-0" /> {editError}
+                  </p>
+                )}
+              </div>
+            ) : (
+              /* ── Modo VISTA (detalle) ── */
+              <div className="space-y-4">
+                {/* Paciente */}
+                <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                    <User className="h-5 w-5" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Paciente</p>
+                    <p className="truncate text-base font-semibold text-slate-900">{detailEvent.extendedProps.patientName}</p>
+                  </div>
+                </div>
+
+                {/* Doctor + fecha/hora */}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <Stethoscope className="h-3.5 w-3.5" /> Doctor
+                    </p>
+                    <p className="mt-1.5 flex items-center gap-2 font-medium text-slate-900">
+                      <span className="h-2.5 w-2.5 rounded-full ring-2 ring-slate-100" style={{ background: detailDoctorColor }} />
+                      {detailEvent.extendedProps.doctorName}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 p-4">
+                    <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <Clock className="h-3.5 w-3.5" /> Fecha y hora
+                    </p>
+                    <p className="mt-1.5 font-medium capitalize text-slate-900">
+                      {new Date(detailEvent.start).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short", day: "numeric", month: "short" })}
+                    </p>
+                    <p className="text-sm text-slate-500">
+                      {new Date(detailEvent.start).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
+                      {" – "}
+                      {new Date(detailEvent.end).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Estado */}
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">Estado</span>
+                  <Badge variant={STATUS_VARIANT[detailEvent.extendedProps.status] ?? "secondary"}>
+                    {STATUS_LABEL[detailEvent.extendedProps.status] ?? detailEvent.extendedProps.status}
+                  </Badge>
+                </div>
+
+                {/* Notas */}
+                {detailEvent.extendedProps.notes && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
+                    <p className="mb-1 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <StickyNote className="h-3.5 w-3.5" /> Notas
+                    </p>
+                    <p className="text-sm text-slate-700">{detailEvent.extendedProps.notes}</p>
+                  </div>
+                )}
+              </div>
+            )}
 
             <DialogFooter className="flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")} className="gap-1.5">
-                <Check className="h-3.5 w-3.5" /> Completar
-              </Button>
-              <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "NO_SHOW")} className="gap-1.5">
-                <XCircle className="h-3.5 w-3.5" /> No asistió
-              </Button>
-              <Button variant="destructive" size="sm" onClick={() => cancelAppointment(detailEvent.id)} className="gap-1.5">
-                Cancelar cita
-              </Button>
+              {editMode ? (
+                <>
+                  <Button variant="outline" size="sm" onClick={closeEditMode} disabled={editSaving}>Cancelar</Button>
+                  <Button size="sm" onClick={saveEdit} disabled={editSaving} className="gap-1.5">
+                    <Save className="h-3.5 w-3.5" /> {editSaving ? "Guardando…" : "Guardar cambios"}
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button variant="outline" size="sm" onClick={openEditMode} className="gap-1.5">
+                    <Pencil className="h-3.5 w-3.5" /> Editar
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")} className="gap-1.5">
+                    <Check className="h-3.5 w-3.5" /> Completar
+                  </Button>
+                  <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "NO_SHOW")} className="gap-1.5">
+                    <XCircle className="h-3.5 w-3.5" /> No asistió
+                  </Button>
+                  <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} className="gap-1.5">
+                    <Trash2 className="h-3.5 w-3.5" /> Eliminar
+                  </Button>
+                </>
+              )}
             </DialogFooter>
           </DialogContent>
         )}
+      </Dialog>
+
+      {/* ── Confirmación de eliminación ──────────────────────────────────── */}
+      <Dialog open={confirmDelete} onOpenChange={(o) => !o && setConfirmDelete(false)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Trash2 className="h-4 w-4 text-red-600" /> Eliminar cita
+            </DialogTitle>
+            <DialogDescription>
+              Esta acción no se puede deshacer. La cita se borrará definitivamente de la base de datos.
+            </DialogDescription>
+          </DialogHeader>
+
+          {detailEvent && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
+              <p className="text-sm text-slate-700">
+                <span className="font-semibold">{detailEvent.extendedProps.patientName}</span>
+                {" — "}
+                {detailEvent.extendedProps.doctorName}
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                {new Date(detailEvent.start).toLocaleDateString("es-PE", { timeZone: "America/Lima", weekday: "short", day: "numeric", month: "short" })}
+                {" · "}
+                {new Date(detailEvent.start).toLocaleTimeString("es-PE", { timeZone: "America/Lima", hour: "2-digit", minute: "2-digit", hour12: false })}
+              </p>
+            </div>
+          )}
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancelar</Button>
+            <Button variant="destructive" onClick={deleteAppointment} disabled={deleting} className="gap-1.5">
+              <Trash2 className="h-3.5 w-3.5" /> {deleting ? "Eliminando…" : "Eliminar definitivamente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
       </Dialog>
     </div>
   );

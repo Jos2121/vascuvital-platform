@@ -51,6 +51,8 @@ model Doctor {
   slug              String          @unique
   name              String
   specialty         String?
+  cmp               String?         @db.VarChar(20) // Colegio Médico del Perú
+  rne               String?         @db.VarChar(20) // Registro Nacional de Especialistas
   slotDurationMin   Int             @default(20)
   bookingTemplateKey String?
   colorHex          String?         @db.VarChar(7)

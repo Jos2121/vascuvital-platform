@@ -1,0 +1,74 @@
+/* content-vascuvital.css
+   Estilos del botón "Enviar recordatorio" que la extensión inyecta en el modal
+   de detalle de cita de la plataforma Vascuvital. */
+
+#vascuvital-reminder-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid #d1d5db;
+  background: #ffffff;
+  color: #047857;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+#vascuvital-reminder-btn:hover {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #065f46;
+}
+
+#vascuvital-reminder-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+#vascuvital-reminder-btn .vr-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+#vascuvital-reminder-status {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 10000;
+  padding: 12px 18px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+  font-size: 13px;
+  font-family: inherit;
+  max-width: 340px;
+  display: none;
+}
+
+#vascuvital-reminder-status.visible {
+  display: block;
+}
+
+#vascuvital-reminder-status.success {
+  border-color: #10b981;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+#vascuvital-reminder-status.error {
+  border-color: #ef4444;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+#vascuvital-reminder-status.loading {
+  border-color: #3b82f6;
+  background: #eff6ff;
+  color: #1e40af;
+}

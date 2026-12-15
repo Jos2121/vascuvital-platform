@@ -9,6 +9,8 @@ export const dynamic = "force-dynamic";
 const Body = z.object({
   name: z.string().optional(),
   specialty: z.string().nullable().optional(),
+  cmp: z.string().nullable().optional(),
+  rne: z.string().nullable().optional(),
   slotDurationMin: z.number().int().min(5).max(120).optional(),
   bookingTemplateKey: z.string().nullable().optional(),
   colorHex: z.string().nullable().optional(),

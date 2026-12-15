@@ -10,7 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { Search, History, UserPlus, Users, XCircle } from "lucide-react";
+import { Search, History, UserPlus, Users, XCircle, Trash2 } from "lucide-react";
 
 interface Patient {
   id: string;
@@ -70,6 +70,11 @@ export function PatientsView() {
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+
+  // Eliminar paciente
+  const [deleteTarget, setDeleteTarget] = useState<Patient | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -157,6 +162,26 @@ export function PatientsView() {
     load();
   }
 
+  async function deletePatient() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    setDeleteError(null);
+    const res = await fetch(`/api/admin/patients/${deleteTarget.id}`, { method: "DELETE" });
+    setDeleting(false);
+    if (res.status === 409) {
+      const data = await res.json();
+      setDeleteError(data.message ?? "No se puede eliminar el paciente.");
+      return;
+    }
+    if (!res.ok) {
+      setDeleteError("Error al eliminar el paciente.");
+      return;
+    }
+    setDeleteTarget(null);
+    setDeleteError(null);
+    load();
+  }
+
   return (
     <div className="space-y-6">
       {/* Encabezado */}
@@ -208,7 +233,7 @@ export function PatientsView() {
                 <th className="px-5 py-3.5 font-semibold">Seg. 2</th>
                 <th className="px-5 py-3.5 font-semibold">Seg. 3</th>
                 <th className="px-5 py-3.5 font-semibold">Recordatorio</th>
-                <th className="px-5 py-3.5 font-semibold"></th>
+                <th className="px-5 py-3.5 font-semibold text-right">Acciones</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -247,10 +272,21 @@ export function PatientsView() {
                     <Input value={p.reminderStatus} onChange={(e) => updateField(p, "reminderStatus", e.target.value)} className="h-8 w-28 border-slate-200 text-xs" />
                   </td>
                   <td className="px-5 py-3.5">
-                    <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-blue-600">
-                      <History className="h-3.5 w-3.5" />
-                      Historial
-                    </Button>
+                    <div className="flex items-center justify-end gap-1">
+                      <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-blue-600">
+                        <History className="h-3.5 w-3.5" />
+                        Historial
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => { setDeleteTarget(p); setDeleteError(null); }}
+                        className="gap-1.5 text-slate-500 hover:text-red-600"
+                        aria-label="Eliminar paciente"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -366,6 +402,44 @@ export function PatientsView() {
             </Button>
           </DialogFooter>
         </DialogContent>
+      </Dialog>
+
+      {/* Modal eliminar paciente */}
+      <Dialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) { setDeleteTarget(null); setDeleteError(null); } }}>
+        {deleteTarget && (
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Trash2 className="h-4 w-4 text-red-600" /> Eliminar paciente
+              </DialogTitle>
+              <DialogDescription>
+                Esta acción no se puede deshacer. El paciente se borrará definitivamente de la base de datos.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3.5">
+              <p className="text-sm text-slate-700">
+                <span className="font-semibold">{deleteTarget.fullName ?? "Sin nombre"}</span>
+              </p>
+              <p className="mt-1 text-sm text-slate-500">WhatsApp: {deleteTarget.waId}</p>
+            </div>
+
+            {deleteError && (
+              <p className="flex items-start gap-2 rounded-lg bg-red-50 px-3 py-2.5 text-sm text-destructive">
+                <XCircle className="h-4 w-4 shrink-0 mt-0.5" /> {deleteError}
+              </p>
+            )}
+
+            <DialogFooter>
+              <Button variant="outline" onClick={() => { setDeleteTarget(null); setDeleteError(null); }} disabled={deleting}>
+                Cancelar
+              </Button>
+              <Button variant="destructive" onClick={deletePatient} disabled={deleting} className="gap-1.5">
+                <Trash2 className="h-3.5 w-3.5" /> {deleting ? "Eliminando…" : "Eliminar definitivamente"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
       </Dialog>
     </div>
   );

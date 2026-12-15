@@ -1,4 +1,5 @@
 // PATCH /api/admin/patients/[id] — Actualiza paciente (modo atención, seguimientos, etc.)
+// DELETE /api/admin/patients/[id] — Elimina un paciente solo si no tiene citas asociadas.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
@@ -50,4 +51,34 @@ export async function PATCH(
   }
   const updated = await prisma.patient.update({ where: { id }, data });
   return NextResponse.json({ ok: true, patient: updated });
+}
+
+export async function DELETE(
+  _req: Request,
+  ctx: { params: Promise<{ id: string }> },
+) {
+  const auth = await requireSession();
+  if (auth) return auth;
+
+  const { id } = await ctx.params;
+  const existing = await prisma.patient.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: "Not Found", message: "Paciente no encontrado." }, { status: 404 });
+  }
+
+  // Bloquear eliminación si tiene citas asociadas (preserva el historial clínico).
+  const appointmentCount = await prisma.appointment.count({ where: { patientId: id } });
+  if (appointmentCount > 0) {
+    return NextResponse.json(
+      {
+        error: "Conflict",
+        message: `No se puede eliminar: el paciente tiene ${appointmentCount} cita(s) asociada(s). Elimina o reasigna las citas primero.`,
+        appointmentCount,
+      },
+      { status: 409 },
+    );
+  }
+
+  await prisma.patient.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
 }

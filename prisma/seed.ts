@@ -40,6 +40,8 @@ type DoctorSeed = {
   slug: string;
   name: string;
   specialty: string;
+  cmp: string;
+  rne: string;
   slotDurationMin: number;
   bookingTemplateKey: string;
   colorHex: string;
@@ -51,6 +53,8 @@ const DOCTORS: DoctorSeed[] = [
     slug: "dr-carlos-quispe",
     name: "Dr. Carlos Quispe Vizcarra",
     specialty: "Cirugía Cardiovascular",
+    cmp: "40023",
+    rne: "23606",
     slotDurationMin: 20,
     bookingTemplateKey: "cita reservada dr carlos quispe",
     colorHex: "#2563eb",
@@ -66,6 +70,8 @@ const DOCTORS: DoctorSeed[] = [
     slug: "dra-cindy-vasquez",
     name: "Dra. Cindy Vásquez Marzano",
     specialty: "Cirugía Cardiovascular",
+    cmp: "56891",
+    rne: "25782",
     slotDurationMin: 20,
     bookingTemplateKey: "cita reservada dra cindy vasquez",
     colorHex: "#db2777",
@@ -82,6 +88,8 @@ async function seedDoctors() {
       update: {
         name: d.name,
         specialty: d.specialty,
+        cmp: d.cmp,
+        rne: d.rne,
         slotDurationMin: d.slotDurationMin,
         bookingTemplateKey: d.bookingTemplateKey,
         colorHex: d.colorHex,
@@ -91,6 +99,8 @@ async function seedDoctors() {
         slug: d.slug,
         name: d.name,
         specialty: d.specialty,
+        cmp: d.cmp,
+        rne: d.rne,
         slotDurationMin: d.slotDurationMin,
         bookingTemplateKey: d.bookingTemplateKey,
         colorHex: d.colorHex,

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Vascuvital Reminder</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div class="header">
+    <div class="header-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <line x1="22" y1="2" x2="11" y2="13"></line>
+        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+      </svg>
+    </div>
+    <div>
+      <h1>Recordatorios</h1>
+      <p id="queue-count" class="subtitle">0 pendientes</p>
+    </div>
+  </div>
+
+  <div id="queue-list" class="queue-list">
+    <!-- Items se inyectan dinámicamente -->
+  </div>
+
+  <div id="empty-state" class="empty-state" style="display:none;">
+    <p>No hay recordatorios en cola.</p>
+    <p class="hint">Genera recordatorios desde la plataforma Vascuvital y aparecerán aquí.</p>
+  </div>
+
+  <div id="status-msg" class="status-msg"></div>
+
+  <div class="footer">
+    <button id="clear-btn" class="btn-secondary">Limpiar cola</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
