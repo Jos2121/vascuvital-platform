@@ -9,6 +9,8 @@
     "http://localhost:3001/*",
     "http://127.0.0.1:3000/*",
     "http://127.0.0.1:3001/*",
+    "https://app.vascuvitalsalud.com/*",
+    "https://*.vascuvitalsalud.com/*",
     "https://web.whatsapp.com/*",
     "https://api.whatsapp.com/*",
     "https://imagenes.inspiramkt.agency/*",
@@ -19,7 +21,14 @@
   },
   "content_scripts": [
     {
-      "matches": ["http://localhost:3000/*", "http://localhost:3001/*", "http://127.0.0.1:3000/*", "http://127.0.0.1:3001/*"],
+      "matches": [
+        "http://localhost:3000/*",
+        "http://localhost:3001/*",
+        "http://127.0.0.1:3000/*",
+        "http://127.0.0.1:3001/*",
+        "https://app.vascuvitalsalud.com/*",
+        "https://*.vascuvitalsalud.com/*"
+      ],
       "js": ["content-vascuvital.js"],
       "css": ["content-vascuvital.css"],
       "run_at": "document_idle"
