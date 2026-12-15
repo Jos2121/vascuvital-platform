@@ -10,7 +10,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { Prisma, type Doctor, type KnowledgeItem } from "@prisma/client";
+import { Prisma, type Doctor } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireApiKey } from "@/lib/apiAuth";
 import { cleanWaId, isValidWaId } from "@/lib/patient";
@@ -256,16 +256,12 @@ export async function POST(req: Request) {
       return created;
     });
 
-    // Plantilla oficial de indicaciones del doctor.
-    let template: KnowledgeItem | null = null;
-    if (doctor.bookingTemplateKey) {
-      template = await prisma.knowledgeItem.findUnique({
-        where: { key: doctor.bookingTemplateKey },
-      });
-    }
-
     const attentionMode = autoHandoff ? "HUMANO" : patient.attentionMode;
 
+    // Respuesta aligerada para el LLM: NO se incluye confirmation_template.
+    // Las indicaciones e imagen del doctor las pide el agente vía info_vascuvital
+    // (paso 4.C del SOP), que ya devuelve el media_tag armado. Incluirlo aquí
+    // también satura al modelo pequeño con la descripción larga dos veces.
     return NextResponse.json(
       {
         appointment_id: appointment.id,
@@ -274,13 +270,6 @@ export async function POST(req: Request) {
         start_iso: startDt.toUTC().toISO(),
         end_iso: endDt.toUTC().toISO(),
         attention_mode: attentionMode,
-        confirmation_template: template
-          ? {
-              description: template.description,
-              media_type: template.mediaType,
-              media_url: template.mediaUrl,
-            }
-          : null,
       },
       { status: 201 },
     );
