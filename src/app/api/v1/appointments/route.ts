@@ -32,6 +32,7 @@ const Body = z.object({
   start_time: z.string().regex(/^\d{2}:\d{2}$/, "start_time debe ser HH:mm"),
   doctor_id: z.string().min(1).optional(),
   auto_handoff: z.boolean().optional(),
+  whatsapp_name: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -121,6 +122,7 @@ export async function POST(req: Request) {
     start_time: startTime,
     doctor_id: requestedDoctorId,
     auto_handoff: autoHandoff = false,
+    whatsapp_name: whatsappName,
     notes,
   } = parsed.data;
 
@@ -221,10 +223,11 @@ export async function POST(req: Request) {
   const endAtDate = endDt.toUTC().toJSDate();
 
   // Resolver/crear paciente.
+  const whatsappNameValue = whatsappName?.trim() || null;
   const patient = await prisma.patient.upsert({
     where: { waId },
-    update: {},
-    create: { waId, fullName: patientName, attentionMode: "IA" },
+    update: whatsappNameValue ? { whatsappName: whatsappNameValue } : {},
+    create: { waId, fullName: patientName, whatsappName: whatsappNameValue, attentionMode: "IA" },
   });
 
   // Insertar cita + actualizar paciente en transacción.
@@ -246,6 +249,7 @@ export async function POST(req: Request) {
         data: {
           fullName: patientName,
           nextAppointmentAt: startAtDate,
+          ...(whatsappNameValue ? { whatsappName: whatsappNameValue } : {}),
           ...(autoHandoff ? { attentionMode: "HUMANO" as const } : {}),
         },
       });
