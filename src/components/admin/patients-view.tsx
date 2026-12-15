@@ -58,6 +58,7 @@ const EMPTY_FORM: CreateForm = {
 };
 
 type EditForm = {
+  waId: string;
   fullName: string;
   whatsappName: string;
   attentionMode: "IA" | "HUMANO";
@@ -91,6 +92,7 @@ export function PatientsView() {
   // Editar paciente
   const [editTarget, setEditTarget] = useState<Patient | null>(null);
   const [editForm, setEditForm] = useState<EditForm>({
+    waId: "",
     fullName: "",
     whatsappName: "",
     attentionMode: "IA",
@@ -212,6 +214,7 @@ export function PatientsView() {
   function openEdit(p: Patient) {
     setEditTarget(p);
     setEditForm({
+      waId: p.waId,
       fullName: p.fullName ?? "",
       whatsappName: p.whatsappName ?? "",
       attentionMode: p.attentionMode,
@@ -232,6 +235,7 @@ export function PatientsView() {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        waId: editForm.waId,
         fullName: editForm.fullName || null,
         whatsappName: editForm.whatsappName || null,
         attentionMode: editForm.attentionMode,
@@ -246,6 +250,11 @@ export function PatientsView() {
     if (res.status === 400) {
       const data = await res.json().catch(() => null);
       setEditError(data?.message ?? "Datos inválidos.");
+      return;
+    }
+    if (res.status === 409) {
+      const data = await res.json().catch(() => null);
+      setEditError(data?.message ?? "Ya existe un paciente con ese número de WhatsApp.");
       return;
     }
     if (!res.ok) {
@@ -503,9 +512,14 @@ export function PatientsView() {
 
             <div className="space-y-4">
               <div className="space-y-2">
-                <Label>WhatsApp (número)</Label>
-                <Input value={editTarget.waId} disabled className="bg-slate-50 text-slate-500" />
-                <p className="text-xs text-slate-400">El identificador de WhatsApp no es editable.</p>
+                <Label>WhatsApp (número) <span className="text-destructive">*</span></Label>
+                <Input
+                  value={editForm.waId}
+                  onChange={(e) => setEditForm({ ...editForm, waId: e.target.value })}
+                  placeholder="Ej. 51987654321 (solo dígitos)"
+                  inputMode="tel"
+                />
+                <p className="text-xs text-slate-400">Identificador único del paciente. Si lo cambias, no debe pertenecer a otro paciente.</p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

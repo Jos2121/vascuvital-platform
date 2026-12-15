@@ -1,13 +1,16 @@
-// PATCH /api/admin/patients/[id] — Actualiza paciente (modo atención, seguimientos, etc.)
+// PATCH /api/admin/patients/[id] — Actualiza paciente (waId, modo atención, seguimientos, etc.)
 // DELETE /api/admin/patients/[id] — Elimina un paciente solo si no tiene citas asociadas.
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
+import { cleanWaId, isValidWaId } from "@/lib/patient";
 
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
+  waId: z.string().min(1).optional(),
   fullName: z.string().nullable().optional(),
   whatsappName: z.string().nullable().optional(),
   attentionMode: z.enum(["IA", "HUMANO"]).optional(),
@@ -45,12 +48,44 @@ export async function PATCH(
     return NextResponse.json({ error: "Not Found", message: "Paciente no encontrado." }, { status: 404 });
   }
 
+  // Validar waId si viene en el body (limpia dígitos y verifica longitud mínima).
+  if (parsed.data.waId !== undefined) {
+    const cleaned = cleanWaId(parsed.data.waId);
+    if (!isValidWaId(cleaned)) {
+      return NextResponse.json(
+        { error: "Bad Request", message: "El número de WhatsApp no es válido (mínimo 6 dígitos)." },
+        { status: 400 },
+      );
+    }
+    // Evitar "editarlo a sí mismo" (mismo valor limpio) saltando la verificación de unicidad.
+    if (cleaned !== patient.waId) {
+      const exists = await prisma.patient.findUnique({ where: { waId: cleaned } });
+      if (exists) {
+        return NextResponse.json(
+          { error: "Conflict", message: "Ya existe un paciente con ese número de WhatsApp." },
+          { status: 409 },
+        );
+      }
+    }
+    parsed.data.waId = cleaned;
+  }
+
   const data: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(parsed.data)) {
     if (v !== undefined) data[k] = v;
   }
-  const updated = await prisma.patient.update({ where: { id }, data });
-  return NextResponse.json({ ok: true, patient: updated });
+  try {
+    const updated = await prisma.patient.update({ where: { id }, data });
+    return NextResponse.json({ ok: true, patient: updated });
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return NextResponse.json(
+        { error: "Conflict", message: "Ya existe un paciente con ese número de WhatsApp." },
+        { status: 409 },
+      );
+    }
+    throw e;
+  }
 }
 
 export async function DELETE(
