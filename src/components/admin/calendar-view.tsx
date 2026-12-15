@@ -123,9 +123,19 @@ export function CalendarView() {
   const [deleting, setDeleting] = useState(false);
 
   // Recordatorio (botón directo en el modal, sin extensión)
+  // Solo se muestra en móvil (donde no se puede usar la extensión).
+  // En PC se usa la extensión de navegador.
+  const [isMobile, setIsMobile] = useState(false);
   const [reminderLoading, setReminderLoading] = useState(false);
   const [reminderTemplates, setReminderTemplates] = useState<{ id: string; name: string }[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+
+  // Detectar si es móvil (una vez al montar el componente).
+  useEffect(() => {
+    const check = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) ||
+      (window.matchMedia && window.matchMedia("(max-width: 768px)").matches);
+    setIsMobile(check);
+  }, []);
 
   const loadDoctors = useCallback(async () => {
     const res = await fetch("/api/admin/doctors");
@@ -742,16 +752,18 @@ export function CalendarView() {
                   <Button variant="outline" size="sm" onClick={openEditMode} className="gap-1.5">
                     <Pencil className="h-3.5 w-3.5" /> Editar
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={sendReminder}
-                    disabled={reminderLoading}
-                    className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                  >
-                    {reminderLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                    Recordatorio
-                  </Button>
+                  {isMobile && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={sendReminder}
+                      disabled={reminderLoading}
+                      className="gap-1.5 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                    >
+                      {reminderLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                      Recordatorio
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={() => changeStatus(detailEvent.id, "COMPLETED")} className="gap-1.5">
                     <Check className="h-3.5 w-3.5" /> Completar
                   </Button>
