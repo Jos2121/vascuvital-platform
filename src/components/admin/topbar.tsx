@@ -28,12 +28,12 @@ export function Topbar() {
   }
 
   return (
-    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/80 px-4 backdrop-blur-md md:px-6">
+    <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/80 px-4 backdrop-blur-md md:px-6 lg:ml-0">
       <div className="lg:ml-0" />
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-1.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-blue-100">
-            <User className="h-4 w-4 text-blue-600" />
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-emerald-100">
+            <User className="h-4 w-4 text-emerald-600" />
           </div>
           <span className="hidden text-sm font-medium text-slate-700 sm:inline">{userName}</span>
         </div>
