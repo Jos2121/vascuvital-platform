@@ -26,6 +26,7 @@ import {
   XCircle,
   Filter,
   User,
+  UserPlus,
   Stethoscope,
   StickyNote,
   Clock,
@@ -34,6 +35,8 @@ import {
   Save,
   Send,
   Loader2,
+  Search,
+  ChevronDown,
 } from "lucide-react";
 
 type CalendarRef = { getApi: () => CalendarApi };
@@ -109,6 +112,21 @@ export function CalendarView() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Buscador de paciente (modal crear)
+  const [patientQuery, setPatientQuery] = useState("");
+  const [patientResults, setPatientResults] = useState<Patient[]>([]);
+  const [patientSearchLoading, setPatientSearchLoading] = useState(false);
+  const [patientDropdownOpen, setPatientDropdownOpen] = useState(false);
+  // "create" o "edit": indica a qué formulario va el paciente seleccionado.
+  const [pickerTarget, setPickerTarget] = useState<"create" | "edit">("create");
+  const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Modal de nuevo paciente (desde el calendario)
+  const [newPatientOpen, setNewPatientOpen] = useState(false);
+  const [newPatientForm, setNewPatientForm] = useState({ waId: "", fullName: "", whatsappName: "" });
+  const [newPatientError, setNewPatientError] = useState<string | null>(null);
+  const [newPatientSaving, setNewPatientSaving] = useState(false);
+
   // Modal de detalle (click en evento)
   const [detailEvent, setDetailEvent] = useState<AppointmentEvent | null>(null);
 
@@ -143,11 +161,46 @@ export function CalendarView() {
     setDoctors(data.doctors ?? []);
   }, []);
 
-  const loadPatients = useCallback(async () => {
-    const res = await fetch("/api/admin/patients");
+  const loadPatients = useCallback(async (query: string) => {
+    setPatientSearchLoading(true);
+    const params = new URLSearchParams();
+    if (query) params.set("q", query);
+    params.set("page", "1");
+    const res = await fetch(`/api/admin/patients?${params}`);
     const data = await res.json();
-    setPatients(data.patients ?? []);
+    setPatientResults(data.patients ?? []);
+    setPatientSearchLoading(false);
   }, []);
+
+  // Búsqueda con debounce para el picker de paciente.
+  function onPatientSearch(query: string) {
+    setPatientQuery(query);
+    if (patientSearchTimer.current) clearTimeout(patientSearchTimer.current);
+    patientSearchTimer.current = setTimeout(() => loadPatients(query), 250);
+  }
+
+  // Abre el dropdown y carga resultados iniciales si está vacío.
+  function openPatientDropdown(target: "create" | "edit") {
+    setPickerTarget(target);
+    setPatientDropdownOpen(true);
+    if (patientResults.length === 0) loadPatients("");
+  }
+
+  // Selecciona un paciente del dropdown (según el formulario activo).
+  function selectPatient(p: Patient) {
+    if (pickerTarget === "edit") {
+      setEditForm({ ...editForm, patientId: p.id });
+    } else {
+      setForm({ ...form, patientId: p.id });
+    }
+    setPatientQuery(p.fullName ?? p.waId);
+    setPatientDropdownOpen(false);
+  }
+
+  useEffect(() => {
+    loadDoctors();
+    loadPatients("");
+  }, [loadDoctors, loadPatients]);
 
   const fetchEvents = useCallback(async (info: { start: Date; end: Date }) => {
     const startStr = info.start.toISOString().slice(0, 10);
@@ -183,7 +236,7 @@ export function CalendarView() {
 
   useEffect(() => {
     loadDoctors();
-    loadPatients();
+    loadPatients("");
   }, [loadDoctors, loadPatients]);
 
   // Refetch cuando cambia el filtro de doctor.
@@ -198,6 +251,9 @@ export function CalendarView() {
 
   function openCreate(date: string, time: string) {
     setForm({ patientId: "", doctorId: doctorId, notes: "", date, time });
+    setPatientQuery("");
+    setPatientResults([]);
+    setPatientDropdownOpen(false);
     setError(null);
     setModalOpen(true);
   }
@@ -312,6 +368,48 @@ export function CalendarView() {
     calendarRef.current?.getApi().refetchEvents();
   }
 
+  // Crear paciente nuevo desde el modal de cita y seleccionarlo automáticamente.
+  async function createNewPatient() {
+    if (!newPatientForm.waId.trim()) {
+      setNewPatientError("El número de WhatsApp es obligatorio.");
+      return;
+    }
+    setNewPatientSaving(true);
+    setNewPatientError(null);
+    const res = await fetch("/api/admin/patients", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        waId: newPatientForm.waId,
+        fullName: newPatientForm.fullName || null,
+        whatsappName: newPatientForm.whatsappName || null,
+        attentionMode: "IA",
+      }),
+    });
+    setNewPatientSaving(false);
+    if (res.status === 409) {
+      setNewPatientError("Ya existe un paciente con ese número de WhatsApp.");
+      return;
+    }
+    if (!res.ok) {
+      setNewPatientError("Error al crear el paciente.");
+      return;
+    }
+    const data = await res.json();
+    const created = data.patient as Patient;
+    // Seleccionar el paciente recién creado en el formulario activo.
+    if (pickerTarget === "edit") {
+      setEditForm({ ...editForm, patientId: created.id });
+    } else {
+      setForm({ ...form, patientId: created.id });
+    }
+    setPatientQuery(created.fullName ?? created.waId);
+    setPatientDropdownOpen(false);
+    setNewPatientOpen(false);
+    setNewPatientForm({ waId: "", fullName: "", whatsappName: "" });
+    setNewPatientError(null);
+  }
+
   async function changeStatus(id: string, status: string) {
     await fetch(`/api/admin/appointments/${id}`, {
       method: "PATCH",
@@ -338,6 +436,9 @@ export function CalendarView() {
       status: detailEvent.extendedProps.status,
       notes: detailEvent.extendedProps.notes ?? "",
     });
+    setPatientQuery(detailEvent.extendedProps.patientName);
+    setPatientResults([]);
+    setPatientDropdownOpen(false);
     setEditError(null);
     setEditMode(true);
   }
@@ -546,15 +647,60 @@ export function CalendarView() {
             </div>
 
             <div className="space-y-2">
-              <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
-              <Select value={form.patientId} onChange={(e) => setForm({ ...form, patientId: e.target.value })}>
-                <option value="">Seleccionar paciente…</option>
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.fullName ?? p.waId}
-                  </option>
-                ))}
-              </Select>
+              <div className="flex items-center justify-between">
+                <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
+                <button
+                  type="button"
+                  onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); }}
+                  className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                >
+                  <UserPlus className="h-3.5 w-3.5" /> Nuevo paciente
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={patientQuery}
+                  onChange={(e) => onPatientSearch(e.target.value)}
+                  onFocus={() => openPatientDropdown("create")}
+                  placeholder={form.patientId ? patientQuery : "Buscar paciente por nombre o WhatsApp…"}
+                  className="pl-9 pr-9"
+                />
+                <ChevronDown className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                {patientDropdownOpen && (
+                  <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                    {patientSearchLoading ? (
+                      <div className="px-3 py-3 text-center text-sm text-slate-400">Buscando…</div>
+                    ) : patientResults.length === 0 ? (
+                      <div className="px-3 py-3 text-center text-sm text-slate-400">
+                        Sin resultados.
+                        <button
+                          type="button"
+                          onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); setPatientDropdownOpen(false); }}
+                          className="ml-1 text-blue-600 hover:text-blue-700 font-medium"
+                        >
+                          Crear nuevo
+                        </button>
+                      </div>
+                    ) : (
+                      patientResults.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => selectPatient(p)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50"
+                        >
+                          <span className="font-medium text-slate-900">{p.fullName ?? "Sin nombre"}</span>
+                          <span className="text-xs text-slate-400">{p.waId}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+              {form.patientId && (
+                <p className="text-xs text-emerald-600">✓ Paciente seleccionado</p>
+              )}
             </div>
 
             <div className="space-y-2">
@@ -631,15 +777,60 @@ export function CalendarView() {
                 </div>
 
                 <div className="space-y-2">
-                  <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
-                  <Select value={editForm.patientId} onChange={(e) => setEditForm({ ...editForm, patientId: e.target.value })}>
-                    <option value="">Seleccionar paciente…</option>
-                    {patients.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.fullName ?? p.waId}
-                      </option>
-                    ))}
-                  </Select>
+                  <div className="flex items-center justify-between">
+                    <Label className="flex items-center gap-1.5"><User className="h-3.5 w-3.5 text-slate-400" /> Paciente</Label>
+                    <button
+                      type="button"
+                      onClick={() => { setPickerTarget("edit"); setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); }}
+                      className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                    >
+                      <UserPlus className="h-3.5 w-3.5" /> Nuevo paciente
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                    <Input
+                      value={patientQuery}
+                      onChange={(e) => onPatientSearch(e.target.value)}
+                      onFocus={() => openPatientDropdown("edit")}
+                      placeholder={editForm.patientId ? patientQuery : "Buscar paciente por nombre o WhatsApp…"}
+                      className="pl-9 pr-9"
+                    />
+                    <ChevronDown className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                    {patientDropdownOpen && pickerTarget === "edit" && (
+                      <div className="absolute z-50 mt-1 max-h-64 w-full overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                        {patientSearchLoading ? (
+                          <div className="px-3 py-3 text-center text-sm text-slate-400">Buscando…</div>
+                        ) : patientResults.length === 0 ? (
+                          <div className="px-3 py-3 text-center text-sm text-slate-400">
+                            Sin resultados.
+                            <button
+                              type="button"
+                              onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); setPatientDropdownOpen(false); }}
+                              className="ml-1 text-blue-600 hover:text-blue-700 font-medium"
+                            >
+                              Crear nuevo
+                            </button>
+                          </div>
+                        ) : (
+                          patientResults.map((p) => (
+                            <button
+                              key={p.id}
+                              type="button"
+                              onClick={() => selectPatient(p)}
+                              className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-slate-50"
+                            >
+                              <span className="font-medium text-slate-900">{p.fullName ?? "Sin nombre"}</span>
+                              <span className="text-xs text-slate-400">{p.waId}</span>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  {editForm.patientId && (
+                    <p className="text-xs text-emerald-600">✓ Paciente seleccionado</p>
+                  )}
                 </div>
 
                 <div className="space-y-2">
@@ -811,6 +1002,66 @@ export function CalendarView() {
             <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancelar</Button>
             <Button variant="destructive" onClick={deleteAppointment} disabled={deleting} className="gap-1.5">
               <Trash2 className="h-3.5 w-3.5" /> {deleting ? "Eliminando…" : "Eliminar definitivamente"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* ── Modal: Nuevo paciente (desde el calendario) ──────────────────── */}
+      <Dialog open={newPatientOpen} onOpenChange={(o) => { if (!o) { setNewPatientOpen(false); setNewPatientError(null); } }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-4 w-4 text-blue-600" /> Nuevo paciente
+            </DialogTitle>
+            <DialogDescription>
+              Crea un paciente rápido. Se seleccionará automáticamente para esta cita.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label>WhatsApp (número) <span className="text-destructive">*</span></Label>
+              <Input
+                value={newPatientForm.waId}
+                onChange={(e) => setNewPatientForm({ ...newPatientForm, waId: e.target.value })}
+                placeholder="Ej. 51987654321 (solo dígitos)"
+                inputMode="tel"
+              />
+              <p className="text-xs text-slate-400">Identificador único del paciente.</p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-2">
+                <Label>Nombre completo</Label>
+                <Input
+                  value={newPatientForm.fullName}
+                  onChange={(e) => setNewPatientForm({ ...newPatientForm, fullName: e.target.value })}
+                  placeholder="Ej. María García"
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Nombre de WhatsApp</Label>
+                <Input
+                  value={newPatientForm.whatsappName}
+                  onChange={(e) => setNewPatientForm({ ...newPatientForm, whatsappName: e.target.value })}
+                  placeholder="Opcional"
+                />
+              </div>
+            </div>
+
+            {newPatientError && (
+              <p className="flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">
+                <XCircle className="h-4 w-4 shrink-0" /> {newPatientError}
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setNewPatientOpen(false); setNewPatientError(null); }} disabled={newPatientSaving}>
+              Cancelar
+            </Button>
+            <Button onClick={createNewPatient} disabled={newPatientSaving} className="gap-1.5">
+              <UserPlus className="h-3.5 w-3.5" /> {newPatientSaving ? "Creando…" : "Crear y seleccionar"}
             </Button>
           </DialogFooter>
         </DialogContent>
