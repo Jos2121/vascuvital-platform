@@ -3,24 +3,46 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
+import { parsePage } from "@/lib/utils";
+import { isValidDateString, isValidTimeString, timeToMinutes } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
-const CreateBody = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  doctorId: z.string().nullable().optional(),
-  type: z.enum(["HOLIDAY", "DAY_OFF", "CUSTOM_SHIFT"]),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/).nullable().optional(),
-  reason: z.string().nullable().optional(),
-});
+const CreateBody = z
+  .object({
+    date: z.string().refine(isValidDateString, "Fecha inválida (YYYY-MM-DD)."),
+    doctorId: z.string().nullable().optional(),
+    type: z.enum(["HOLIDAY", "DAY_OFF", "CUSTOM_SHIFT"]),
+    startTime: z
+      .string()
+      .refine(isValidTimeString, "Hora inválida (HH:mm).")
+      .nullable()
+      .optional(),
+    endTime: z
+      .string()
+      .refine(isValidTimeString, "Hora inválida (HH:mm).")
+      .nullable()
+      .optional(),
+    reason: z.string().nullable().optional(),
+  })
+  .refine(
+    (v) =>
+      v.type !== "CUSTOM_SHIFT" ||
+      (!!v.startTime &&
+        !!v.endTime &&
+        timeToMinutes(v.endTime) > timeToMinutes(v.startTime)),
+    {
+      message: "Un turno especial requiere hora de inicio y fin válidas (fin > inicio).",
+      path: ["startTime"],
+    },
+  );
 
 export async function GET(req: Request) {
   const auth = await requireSession();
   if (auth) return auth;
   const url = new URL(req.url);
   const PAGE_SIZE = 10;
-  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const page = parsePage(url.searchParams.get("page"));
   const skip = (page - 1) * PAGE_SIZE;
 
   const [exceptions, total] = await Promise.all([

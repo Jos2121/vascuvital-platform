@@ -4,16 +4,22 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
+import { isValidTimeString, timeToMinutes } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
-const CreateBody = z.object({
-  doctorId: z.string().min(1),
-  dayOfWeek: z.number().int().min(0).max(6),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/),
-  shiftLabel: z.enum(["Manana", "Tarde", "Noche"]),
-});
+const CreateBody = z
+  .object({
+    doctorId: z.string().min(1),
+    dayOfWeek: z.number().int().min(0).max(6),
+    startTime: z.string().refine(isValidTimeString, "Hora inválida (HH:mm)."),
+    endTime: z.string().refine(isValidTimeString, "Hora inválida (HH:mm)."),
+    shiftLabel: z.enum(["Manana", "Tarde", "Noche"]),
+  })
+  .refine((v) => timeToMinutes(v.endTime) > timeToMinutes(v.startTime), {
+    message: "La hora de fin debe ser mayor que la de inicio.",
+    path: ["endTime"],
+  });
 
 export async function GET() {
   const auth = await requireSession();

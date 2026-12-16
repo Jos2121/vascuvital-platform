@@ -31,7 +31,12 @@ export function LoginForm() {
         setError(data.message ?? "Error al iniciar sesión.");
         return;
       }
-      const redirect = search.get("redirect") || "/calendar";
+      // Solo permitir rutas internas (evita open redirect a dominios externos).
+      const rawRedirect = search.get("redirect") || "/calendar";
+      const redirect =
+        rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+          ? rawRedirect
+          : "/calendar";
       router.push(redirect);
       router.refresh();
     } catch {

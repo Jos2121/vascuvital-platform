@@ -21,15 +21,19 @@ import {
   mapBookedSlot,
   type ShiftResult,
 } from "@/services/availabilityService";
-import { parseDateInLima, combineDateAndTime } from "@/lib/timezone";
+import { parseDateInLima, combineDateAndTime, isValidDateString, isValidTimeString } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
   wa_id: z.string().min(1),
   patient_name: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date debe ser YYYY-MM-DD"),
-  start_time: z.string().regex(/^\d{2}:\d{2}$/, "start_time debe ser HH:mm"),
+  date: z
+    .string()
+    .refine(isValidDateString, "date debe ser una fecha válida YYYY-MM-DD"),
+  start_time: z
+    .string()
+    .refine(isValidTimeString, "start_time debe ser una hora válida HH:mm"),
   doctor_id: z.string().min(1).optional(),
   auto_handoff: z.boolean().optional(),
   whatsapp_name: z.string().optional(),
@@ -57,7 +61,7 @@ async function computeAvailabilityForDate(dateStr: string, doctorId: string | nu
 
   let doctors = await prisma.doctor.findMany({
     where: { isActive: true },
-    select: { id: true, name: true, isActive: true },
+    select: { id: true, name: true, isActive: true, slotDurationMin: true },
   });
   if (doctorId) doctors = doctors.filter((d) => d.id === doctorId);
 

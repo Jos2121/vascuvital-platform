@@ -106,7 +106,6 @@ export function CalendarView() {
   const [doctorId, setDoctorId] = useState<string>("");
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [events, setEvents] = useState<AppointmentEvent[]>([]);
-  const [patients, setPatients] = useState<Patient[]>([]);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({ patientId: "", doctorId: "", notes: "", date: "", time: "" });
@@ -234,11 +233,6 @@ export function CalendarView() {
       })),
     );
   }, [doctorId]);
-
-  useEffect(() => {
-    loadDoctors();
-    loadPatients("");
-  }, [loadDoctors, loadPatients]);
 
   // Refetch cuando cambia el filtro de doctor.
   useEffect(() => {
@@ -506,11 +500,15 @@ export function CalendarView() {
   // que en PC abre WhatsApp Web y en móvil abre la app de WhatsApp.
   async function sendReminder() {
     if (!detailEvent) return;
+    // Abrimos la pestaña de forma síncrona (dentro del gesto del usuario) para
+    // evitar que el navegador bloquee el popup tras el await del fetch.
+    const waWindow = window.open("", "_blank");
     setReminderLoading(true);
     try {
       const params = selectedTemplateId ? `?templateId=${encodeURIComponent(selectedTemplateId)}` : "";
       const res = await fetch(`/api/admin/appointments/${detailEvent.id}/reminder${params}`);
       if (!res.ok) {
+        waWindow?.close();
         alert("Error al generar el recordatorio.");
         return;
       }
@@ -522,26 +520,17 @@ export function CalendarView() {
       }
       // Abrir WhatsApp con el mensaje pre-cargado.
       const waUrl = `https://api.whatsapp.com/send?phone=${encodeURIComponent(data.patient.waId)}&text=${encodeURIComponent(data.message)}`;
-      window.open(waUrl, "_blank");
-    } catch (e) {
+      if (waWindow) {
+        waWindow.location.href = waUrl;
+      } else {
+        window.location.href = waUrl;
+      }
+    } catch {
+      waWindow?.close();
       alert("Error al generar el recordatorio.");
     } finally {
       setReminderLoading(false);
     }
-  }
-
-  // Cargar plantillas cuando se abre el modal de detalle.
-  async function loadReminderTemplates() {
-    if (!detailEvent || reminderTemplates.length > 0) return;
-    try {
-      const res = await fetch(`/api/admin/appointments/${detailEvent.id}/reminder`);
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.templates) {
-        setReminderTemplates(data.templates);
-        setSelectedTemplateId(data.selectedTemplateId || data.templates[0]?.id || "");
-      }
-    } catch {}
   }
 
   return (
@@ -608,7 +597,6 @@ export function CalendarView() {
 
       {/* Estilos para reforzar las líneas/bordes del calendario en mes, semana y día.
           Sobreescribe el theme breezy (que tiene bordes muy sutiles). */}
-      {/* eslint-disable-next-line @next/next/no-sync-scripts */}
       <style jsx global>{`
         .vascuvital-calendar .fc {
           --fc-border-color: #94a3b8 !important; /* slate-400 — bordes bien visibles */

@@ -34,12 +34,18 @@ function isPublic(path: string): boolean {
     return false;
   }
   if (path === "/api/admin" || path.startsWith("/api/admin/")) return false;
-  if (path.startsWith("/api/")) return true; // resto de API pública
-  return PUBLIC_PREFIXES.some((p) => path.startsWith(p));
+  if (path.startsWith("/api/")) return true; // resto de API pública (valida su propia auth)
+  if (PUBLIC_PREFIXES.some((p) => path.startsWith(p))) return true;
+  // Archivos estáticos de /public (imágenes, iconos, fuentes, etc.).
+  if (/\.(?:svg|png|jpe?g|gif|webp|avif|ico|css|js|map|txt|xml|json|webmanifest|woff2?|ttf|otf)$/i.test(path)) {
+    return true;
+  }
+  return false;
 }
 
-function getSecret(): Uint8Array {
-  const secret = process.env.AUTH_SECRET ?? "";
+function getSecret(): Uint8Array | null {
+  const secret = process.env.AUTH_SECRET;
+  if (!secret || secret.length < 16) return null;
   return new TextEncoder().encode(secret);
 }
 
@@ -57,9 +63,10 @@ export async function middleware(req: NextRequest) {
   const isApi = pathname.startsWith("/api/admin");
 
   let valid = false;
-  if (token) {
+  const secret = getSecret();
+  if (token && secret) {
     try {
-      await jwtVerify(token, getSecret(), { issuer: ISSUER });
+      await jwtVerify(token, secret, { issuer: ISSUER });
       valid = true;
     } catch {
       valid = false;

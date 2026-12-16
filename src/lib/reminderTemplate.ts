@@ -144,8 +144,10 @@ export function renderReminderTemplate(template: string, ctx: ReminderContext): 
   let result = template;
   for (const [token, value] of Object.entries(replacements)) {
     // Reemplazo insensible a mayúsculas/minúsculas del token.
+    // Se usa un replacer en función para que `$` en el valor no se interprete
+    // como patrón especial de String.replace ($&, $1, etc.).
     const re = new RegExp(token.replace(/[{}]/g, "\\$&"), "gi");
-    result = result.replace(re, value);
+    result = result.replace(re, () => value);
   }
   return result;
 }
@@ -163,15 +165,28 @@ export function buildWhatsAppUrl(phone: string, message: string): string {
   return `https://api.whatsapp.com/send?${params.toString()}`;
 }
 
+/** Valida la forma mínima de una plantilla almacenada. */
+function isReminderTemplate(value: unknown): value is ReminderTemplate {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.id === "string" &&
+    v.id.length > 0 &&
+    typeof v.name === "string" &&
+    typeof v.template === "string" &&
+    v.template.length > 0
+  );
+}
+
 /**
  * Parsea las plantillas guardadas en AppSetting (JSON string).
- * Si no hay, devuelve las plantillas por defecto.
+ * Si no hay, o el contenido es inválido, devuelve las plantillas por defecto.
  */
 export function parseTemplates(json: string | null | undefined): ReminderTemplate[] {
   if (!json) return DEFAULT_TEMPLATES;
   try {
     const parsed = JSON.parse(json);
-    if (Array.isArray(parsed) && parsed.length > 0) {
+    if (Array.isArray(parsed) && parsed.length > 0 && parsed.every(isReminderTemplate)) {
       return parsed;
     }
   } catch {

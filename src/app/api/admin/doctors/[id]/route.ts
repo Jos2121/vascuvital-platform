@@ -13,7 +13,7 @@ const Body = z.object({
   rne: z.string().nullable().optional(),
   slotDurationMin: z.number().int().min(5).max(120).optional(),
   bookingTemplateKey: z.string().nullable().optional(),
-  colorHex: z.string().nullable().optional(),
+  colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable().optional(),
   isActive: z.boolean().optional(),
 });
 

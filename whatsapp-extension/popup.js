@@ -177,7 +177,7 @@ async function searchAndCopy(index, itemEl, btn) {
     try {
       const testResponse = await chrome.tabs.sendMessage(tab.id, { type: "PING" });
       scriptReady = testResponse?.ok === true;
-    } catch (e) {
+    } catch {
       console.log("[Vascuvital Popup] Content script no responde, inyectando...");
     }
 

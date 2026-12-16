@@ -6,6 +6,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
 import { cleanWaId, isValidWaId } from "@/lib/patient";
+import { parsePage } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
   const q = url.searchParams.get("q")?.trim() ?? "";
   const mode = url.searchParams.get("mode"); // IA | HUMANO | null
   const PAGE_SIZE = 10;
-  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const page = parsePage(url.searchParams.get("page"));
   const skip = (page - 1) * PAGE_SIZE;
 
   const where: Record<string, unknown> = {};

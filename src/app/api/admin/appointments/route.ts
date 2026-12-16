@@ -7,7 +7,7 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
-import { parseDateInLima, combineDateAndTime } from "@/lib/timezone";
+import { parseDateInLima, combineDateAndTime, isValidDateString, isValidTimeString } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -58,8 +58,8 @@ export async function GET(req: Request) {
 const CreateBody = z.object({
   patientId: z.string().min(1),
   doctorId: z.string().min(1),
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/),
+  date: z.string().refine(isValidDateString, "Fecha inválida (YYYY-MM-DD)."),
+  startTime: z.string().refine(isValidTimeString, "Hora inválida (HH:mm)."),
   notes: z.string().optional(),
 });
 

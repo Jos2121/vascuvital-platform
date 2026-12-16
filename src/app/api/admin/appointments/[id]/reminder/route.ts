@@ -7,7 +7,6 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
 import {
-  DEFAULT_TEMPLATES,
   REMINDER_TEMPLATES_KEY,
   renderReminderTemplate,
   buildWhatsAppUrl,

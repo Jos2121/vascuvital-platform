@@ -6,6 +6,7 @@
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma, type Patient } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireApiKey } from "@/lib/apiAuth";
 import { cleanWaId, isValidWaId } from "@/lib/patient";
@@ -69,14 +70,29 @@ export async function POST(req: Request) {
     });
   }
 
-  const created = await prisma.patient.create({
-    data: { waId, whatsappName, attentionMode: "IA" },
-  });
+  let created: Patient;
+  let isNew = true;
+  try {
+    created = await prisma.patient.create({
+      data: { waId, whatsappName, attentionMode: "IA" },
+    });
+  } catch (e) {
+    // Carrera: dos mensajes simultáneos del mismo wa_id. El segundo create
+    // falla por la unique constraint; devolvemos el registro ya existente.
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      const existingRace = await prisma.patient.findUnique({ where: { waId } });
+      if (!existingRace) throw e;
+      created = existingRace;
+      isNew = false;
+    } else {
+      throw e;
+    }
+  }
   return NextResponse.json({
     patient_id: created.id,
     wa_id: created.waId,
     attention_mode: created.attentionMode,
     full_name: created.fullName,
-    is_new: true,
+    is_new: isNew,
   });
 }

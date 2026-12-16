@@ -17,7 +17,7 @@ const QUEUE_KEY = "vascuvitalReminderQueue";
 // ── Listener principal ──────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === "SEND_REMINDER") {
-    handleSendReminder(message, sender)
+    handleSendReminder(message)
       .then((result) => sendResponse(result))
       .catch((err) => {
         console.error("[Vascuvital Reminder] error en SEND_REMINDER:", err);
@@ -131,7 +131,7 @@ function extractAppointmentIdFromPage() {
 }
 
 // ── SEND_REMINDER: genera el recordatorio y lo añade a la cola ─────────
-async function handleSendReminder(message, sender) {
+async function handleSendReminder(message) {
   const { appointmentId, origin, mode, templateId } = message;
 
   if (!appointmentId) {

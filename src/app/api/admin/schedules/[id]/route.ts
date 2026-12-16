@@ -3,13 +3,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
+import { isValidTimeString, timeToMinutes } from "@/lib/timezone";
 
 export const dynamic = "force-dynamic";
 
 const PatchBody = z.object({
   dayOfWeek: z.number().int().min(0).max(6).optional(),
-  startTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
-  endTime: z.string().regex(/^\d{2}:\d{2}$/).optional(),
+  startTime: z.string().refine(isValidTimeString, "Hora inválida (HH:mm).").optional(),
+  endTime: z.string().refine(isValidTimeString, "Hora inválida (HH:mm).").optional(),
   shiftLabel: z.enum(["Manana", "Tarde", "Noche"]).optional(),
   isActive: z.boolean().optional(),
 });
@@ -37,6 +38,14 @@ export async function PATCH(
   const existing = await prisma.doctorSchedule.findUnique({ where: { id } });
   if (!existing) {
     return NextResponse.json({ error: "Not Found", message: "Turno no encontrado." }, { status: 404 });
+  }
+  const effectiveStart = parsed.data.startTime ?? existing.startTime;
+  const effectiveEnd = parsed.data.endTime ?? existing.endTime;
+  if (timeToMinutes(effectiveEnd) <= timeToMinutes(effectiveStart)) {
+    return NextResponse.json(
+      { error: "Bad Request", message: "La hora de fin debe ser mayor que la de inicio." },
+      { status: 400 },
+    );
   }
   const data: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(parsed.data)) {

@@ -76,7 +76,7 @@ export type AvailabilityQueryInput = {
   schedules: ScheduleEntry[];
   exceptions: ExceptionEntry[];
   booked: BookedSlot[];
-  doctors: { id: string; name: string; isActive: boolean }[];
+  doctors: { id: string; name: string; isActive: boolean; slotDurationMin?: number }[];
 };
 
 // ── Etiquetas de turno legibles en español ────────────────────────────────────
@@ -133,7 +133,7 @@ interface ComputeInput {
   schedules: ScheduleEntry[];
   exceptions: ExceptionEntry[];
   booked: BookedSlot[];
-  doctors: { id: string; name: string; isActive: boolean }[];
+  doctors: { id: string; name: string; isActive: boolean; slotDurationMin?: number }[];
   now: Date; // inyectable para tests deterministas
 }
 
@@ -224,8 +224,10 @@ function computeShiftsForDate(input: ComputeInput): ComputeResult {
 
     const docExcs = exceptionsByDoctor.get(doctorId) ?? [];
 
-    // DAY_OFF para este doctor → sin slots ese día.
-    if (docExcs.some((e) => e.type === "DAY_OFF")) continue;
+    // DAY_OFF u HOLIDAY a nivel de doctor → sin slots ese día.
+    // (Los feriados globales ya se resolvieron antes; aquí cubrimos el caso de
+    // un feriado o día libre aplicado a un doctor concreto desde el panel.)
+    if (docExcs.some((e) => e.type === "DAY_OFF" || e.type === "HOLIDAY")) continue;
 
     // Bloques efectivos:
     //  - Si hay CUSTOM_SHIFT(s) para el doctor ese día, REEMPLAZAN todos los
@@ -264,7 +266,8 @@ function computeShiftsForDate(input: ComputeInput): ComputeResult {
       bookedMinutesForDoctor.add(bStart.hour * 60 + bStart.minute);
     }
 
-    const slotDuration = docSchedules[0]?.slotDurationMin ?? 20;
+    const slotDuration =
+      docSchedules[0]?.slotDurationMin ?? doctor.slotDurationMin ?? 20;
 
     for (const block of blocks) {
       const slotMinutes = generateSlotMinutes(

@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireApiKey } from "@/lib/apiAuth";
-import { addDays } from "@/lib/timezone";
+import { addDays, isValidDateString } from "@/lib/timezone";
 import {
   getAvailability,
   mapScheduleEntry,
@@ -19,7 +19,9 @@ import { parseDateInLima } from "@/lib/timezone";
 export const dynamic = "force-dynamic";
 
 const Query = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "date debe ser YYYY-MM-DD"),
+  date: z
+    .string()
+    .refine(isValidDateString, "date debe ser una fecha válida YYYY-MM-DD"),
   doctor_id: z.string().optional(),
 });
 
@@ -59,7 +61,7 @@ export async function GET(req: Request) {
   // Doctores activos.
   let doctors = await prisma.doctor.findMany({
     where: { isActive: true },
-    select: { id: true, name: true, isActive: true },
+    select: { id: true, name: true, isActive: true, slotDurationMin: true },
   });
   if (doctor_id) doctors = doctors.filter((d) => d.id === doctor_id);
 

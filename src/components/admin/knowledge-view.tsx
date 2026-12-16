@@ -27,6 +27,7 @@ export function KnowledgeView() {
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
+  const [error, setError] = useState<string | null>(null);
   const PAGE_SIZE = 8;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -41,37 +42,47 @@ export function KnowledgeView() {
 
   function openNew() {
     setEditing({ id: "", key: "", aliases: [], title: "", description: "", mediaType: "image", mediaUrl: "", isActive: true });
+    setError(null);
     setOpen(true);
   }
 
   function openEdit(item: Item) {
     setEditing({ ...item });
+    setError(null);
     setOpen(true);
   }
 
   async function save() {
     if (!editing) return;
+    if (!editing.key.trim() || !editing.title.trim() || !editing.description.trim()) {
+      setError("La clave, el título y la descripción son obligatorios.");
+      return;
+    }
+    setError(null);
     const body = {
-      key: editing.key,
+      key: editing.key.trim(),
       aliases: editing.aliases,
-      title: editing.title,
-      description: editing.description,
+      title: editing.title.trim(),
+      description: editing.description.trim(),
       mediaType: editing.mediaType,
       mediaUrl: editing.mediaUrl || null,
       isActive: editing.isActive,
     };
-    if (editing.id) {
-      await fetch(`/api/admin/knowledge/${editing.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-    } else {
-      await fetch("/api/admin/knowledge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
+    const res = editing.id
+      ? await fetch(`/api/admin/knowledge/${editing.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        })
+      : await fetch("/api/admin/knowledge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      setError(data?.message ?? "No se pudo guardar el item.");
+      return;
     }
     setOpen(false);
     setPage(1);
@@ -197,6 +208,9 @@ export function KnowledgeView() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={editing.mediaUrl} alt="Vista previa" className="h-32 w-full object-cover" />
                 </div>
+              )}
+              {error && (
+                <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-destructive">{error}</p>
               )}
             </div>
             <DialogFooter>

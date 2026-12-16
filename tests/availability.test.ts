@@ -357,6 +357,27 @@ describe("availabilityService — motor de disponibilidad", () => {
       expect(r.shifts[0].slots).toEqual(["10:00", "10:20", "10:40"]);
     });
 
+    it("HOLIDAY a nivel de doctor elimina solo los slots de ese doctor", () => {
+      // Viernes 2026-12-18: feriado aplicado únicamente al Dr. Carlos.
+      const r = build({
+        date: "2026-12-18",
+        exceptions: [
+          ...HOLIDAYS_2026,
+          {
+            date: "2026-12-18",
+            doctorId: "dr-carlos",
+            type: "HOLIDAY",
+            startTime: null,
+            endTime: null,
+            reason: "Feriado del doctor",
+          },
+        ],
+      });
+      expect(r.status).toBe("AVAILABLE");
+      expect(r.shifts).toHaveLength(1);
+      expect(r.shifts[0].doctor_id).toBe("dra-cindy");
+    });
+
     it("múltiples CUSTOM_SHIFTs del mismo doctor generan varios bloques", () => {
       // Miércoles: Dr. Carlos con turno especial mañana 10-11 y noche 19-20.
       const r = build({
@@ -398,7 +419,39 @@ describe("availabilityService — motor de disponibilidad", () => {
     });
   });
 
-  // ── 8. Doctor inactivo ─────────────────────────────────────────────────────
+  // ── 8. Duración de slot para doctores con turno especial ─────────────────────
+  describe("Duración de slot configurable por doctor", () => {
+    it("usa slotDurationMin del doctor cuando solo hay CUSTOM_SHIFT (sin horario recurrente)", () => {
+      const r = getAvailability({
+        date: "2026-12-17", // Jueves: sin horario recurrente para nadie
+        schedules: [],
+        exceptions: [
+          ...HOLIDAYS_2026,
+          {
+            date: "2026-12-17",
+            doctorId: "dra-cindy",
+            type: "CUSTOM_SHIFT",
+            startTime: "10:00",
+            endTime: "11:00",
+            reason: "Turno especial",
+          },
+        ],
+        booked: [],
+        doctors: [
+          { id: "dr-carlos", name: "Dr. Carlos Quispe Vizcarra", isActive: true, slotDurationMin: 20 },
+          { id: "dra-cindy", name: "Dra. Cindy Vásquez Marzano", isActive: true, slotDurationMin: 30 },
+        ],
+        now: NOW_DEFAULT,
+      });
+
+      expect(r.status).toBe("AVAILABLE");
+      expect(r.shifts).toHaveLength(1);
+      // 10:00 + 30 min → 10:00 y 10:30 (no tres slots de 20 min).
+      expect(r.shifts[0].slots).toEqual(["10:00", "10:30"]);
+    });
+  });
+
+  // ── 9. Doctor inactivo ─────────────────────────────────────────────────────
   describe("Doctor inactivo", () => {
     it("no aparecen slots de doctores con isActive=false", () => {
       const r = getAvailability({
@@ -417,7 +470,7 @@ describe("availabilityService — motor de disponibilidad", () => {
     });
   });
 
-  // ── 9. Día completamente lleno ──────────────────────────────────────────────
+  // ── 10. Día completamente lleno ─────────────────────────────────────────────
   describe("Día completamente lleno", () => {
     it("si todos los slots están ocupados → status FULL + next_available_dates", () => {
       // Sábado 2026-12-19: Dr. Carlos 19:00-21:00 (6 slots). Ocupa los 6.

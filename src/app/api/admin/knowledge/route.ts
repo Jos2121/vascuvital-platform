@@ -1,8 +1,10 @@
 // /api/admin/knowledge — CRUD de KnowledgeItem.
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireSession } from "@/lib/adminAuth";
+import { parsePage } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +23,7 @@ export async function GET(req: Request) {
   if (auth) return auth;
   const url = new URL(req.url);
   const PAGE_SIZE = 8;
-  const page = Math.max(1, Number(url.searchParams.get("page") ?? "1"));
+  const page = parsePage(url.searchParams.get("page"));
   const skip = (page - 1) * PAGE_SIZE;
 
   const [items, total] = await Promise.all([
@@ -54,11 +56,17 @@ export async function POST(req: Request) {
   try {
     const created = await prisma.knowledgeItem.create({ data: parsed.data });
     return NextResponse.json({ ok: true, item: created }, { status: 201 });
-  } catch {
-    // key duplicada
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
+      return NextResponse.json(
+        { error: "Conflict", message: "Ya existe un item con esa key." },
+        { status: 409 },
+      );
+    }
+    console.error("[admin/knowledge] create error:", e);
     return NextResponse.json(
-      { error: "Conflict", message: "Ya existe un item con esa key." },
-      { status: 409 },
+      { error: "Internal Server Error", message: "No se pudo crear el item." },
+      { status: 500 },
     );
   }
 }

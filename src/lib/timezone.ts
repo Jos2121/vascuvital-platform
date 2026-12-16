@@ -35,13 +35,34 @@ export function parseDateInLima(dateStr: string): DateTime {
   return dt.startOf("day");
 }
 
+/** ¿Es una fecha real en formato "YYYY-MM-DD" (rechaza 2026-02-31, 2026-13-01, etc.)? */
+export function isValidDateString(dateStr: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return false;
+  const dt = DateTime.fromISO(dateStr, { zone: LIMA_TZ });
+  return dt.isValid && dt.toFormat("yyyy-MM-dd") === dateStr;
+}
+
+/** ¿Es una hora real en formato "HH:mm" (00:00–23:59)? */
+export function isValidTimeString(time: string): boolean {
+  const match = /^(\d{2}):(\d{2})$/.exec(time);
+  if (!match) return false;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  return hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}
+
 /** Convierte "HH:mm" a minutos desde medianoche (0-1439). */
 export function timeToMinutes(time: string): number {
   const match = /^(\d{2}):(\d{2})$/.exec(time);
   if (!match) {
     throw new Error(`Hora inválida: "${time}" (esperado HH:mm)`);
   }
-  return Number(match[1]) * 60 + Number(match[2]);
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) {
+    throw new Error(`Hora inválida: "${time}" (fuera de rango)`);
+  }
+  return hours * 60 + minutes;
 }
 
 /** Convierte minutos desde medianoche a "HH:mm". */
