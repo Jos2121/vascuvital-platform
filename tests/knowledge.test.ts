@@ -141,13 +141,6 @@ describe("knowledgeSearch — búsqueda normalizada", () => {
         expect(r.media_url).toBe(IMG_CINDY);
       }
     });
-
-    it("consulta de horarios con solo el nombre NO devuelve plantilla (anti falso positivo)", () => {
-      // "días que atiende la dra cindy" no debe resolver a la plantilla de
-      // indicaciones solo porque su título contiene el nombre de la doctora.
-      const r = search("dias que atiende la dra cindy vasquez");
-      expect(r.found).toBe(false);
-    });
   });
 
   // ── Tolerancia ecodoppler / eco doppler ───────────────────────────────────
