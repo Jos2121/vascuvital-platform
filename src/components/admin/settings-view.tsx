@@ -27,7 +27,7 @@ const ENDPOINTS = [
 
 const METHOD_COLORS: Record<string, string> = {
   GET: "bg-emerald-100 text-emerald-700",
-  POST: "bg-blue-100 text-blue-700",
+  POST: "bg-emerald-100 text-emerald-700",
   PATCH: "bg-amber-100 text-amber-700",
   DELETE: "bg-red-100 text-red-700",
 };
@@ -156,8 +156,8 @@ export function SettingsView() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-100">
-              <LinkIcon className="h-5 w-5 text-blue-600" />
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-100">
+              <LinkIcon className="h-5 w-5 text-emerald-600" />
             </div>
             <div>
               <CardTitle>Endpoints para n8n</CardTitle>
@@ -169,13 +169,13 @@ export function SettingsView() {
           {ENDPOINTS.map((ep) => {
             const fullUrl = `${origin}${ep.path}`;
             return (
-              <div key={ep.path} className="group flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:border-blue-300 hover:bg-blue-50/30">
+              <div key={ep.path} className="group flex items-center gap-3 rounded-lg border border-slate-200 p-3 transition-colors hover:border-emerald-300 hover:bg-emerald-50/30">
                 <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-bold ${METHOD_COLORS[ep.method]}`}>{ep.method}</span>
                 <code className="flex-1 truncate text-sm text-slate-700">{fullUrl}</code>
                 <span className="hidden text-xs text-slate-400 md:inline">{ep.desc}</span>
                 <button
                   onClick={() => copy(fullUrl, ep.path)}
-                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-blue-100 hover:text-blue-600"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-emerald-100 hover:text-emerald-600"
                 >
                   {copied === ep.path ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
                 </button>
@@ -286,7 +286,7 @@ export function SettingsView() {
                   type="button"
                   onClick={() => insertVariable(v.token)}
                   title={v.label}
-                  className="rounded-md bg-slate-100 px-2.5 py-1.5 font-mono text-xs text-slate-600 transition-colors hover:bg-blue-100 hover:text-blue-700"
+                  className="rounded-md bg-slate-100 px-2.5 py-1.5 font-mono text-xs text-slate-600 transition-colors hover:bg-emerald-100 hover:text-emerald-700"
                 >
                   {v.token}
                 </button>

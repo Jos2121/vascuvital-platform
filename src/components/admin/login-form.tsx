@@ -42,7 +42,7 @@ export function LoginForm() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-700/50 bg-white/95 p-8 shadow-2xl backdrop-blur-xl">
+    <div className="rounded-2xl border border-white/10 bg-white/95 p-8 shadow-2xl shadow-black/30 backdrop-blur-xl">
       <h2 className="mb-1.5 text-xl font-bold text-slate-900">Iniciar sesión</h2>
       <p className="mb-6 text-sm text-slate-500">Ingresa tus credenciales para continuar</p>
       <form onSubmit={onSubmit} className="space-y-5">
@@ -55,7 +55,7 @@ export function LoginForm() {
             onChange={(e) => setEmail(e.target.value)}
             required
             autoComplete="email"
-            className="h-11 bg-slate-50"
+            className="h-11 bg-slate-50/80"
             placeholder="admin@vascuvital.com"
           />
         </div>
@@ -68,7 +68,7 @@ export function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
             required
             autoComplete="current-password"
-            className="h-11 bg-slate-50"
+            className="h-11 bg-slate-50/80"
             placeholder="••••••••••••"
           />
         </div>
@@ -77,7 +77,7 @@ export function LoginForm() {
             {error}
           </div>
         )}
-        <Button type="submit" className="h-11 w-full bg-blue-600 text-base shadow-lg shadow-blue-600/20 hover:bg-blue-700" disabled={loading}>
+        <Button type="submit" className="h-11 w-full text-base" disabled={loading}>
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />

@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { PageHeader } from "@/components/admin/page-header";
 import { Search, History, UserPlus, Users, XCircle, Trash2, Pencil } from "lucide-react";
 
 interface Patient {
@@ -274,20 +275,15 @@ export function PatientsView() {
   return (
     <div className="space-y-6">
       {/* Encabezado */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-            <Users className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Pacientes</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Gestión de pacientes y modo de atención (IA / Humano)</p>
-          </div>
-        </div>
+      <PageHeader
+        icon={Users}
+        title="Pacientes"
+        description="Gestión de pacientes y modo de atención (IA / Humano)"
+      >
         <Button onClick={openCreate} className="gap-2">
           <UserPlus className="h-4 w-4" /> Nuevo paciente
         </Button>
-      </div>
+      </PageHeader>
 
       {/* Filtros */}
       <div className="flex flex-wrap items-center gap-3">
@@ -310,7 +306,7 @@ export function PatientsView() {
       </div>
 
       {/* Tabla */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04),0_10px_30px_-18px_rgba(15,23,42,0.18)]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -362,7 +358,7 @@ export function PatientsView() {
                   </td>
                   <td className="px-5 py-3.5">
                     <div className="flex items-center justify-end gap-1">
-                      <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-blue-600">
+                      <Button variant="ghost" size="sm" onClick={() => openHistory(p)} className="gap-1.5 text-slate-500 hover:text-emerald-600">
                         <History className="h-3.5 w-3.5" />
                         Historial
                       </Button>
@@ -370,7 +366,7 @@ export function PatientsView() {
                         variant="ghost"
                         size="sm"
                         onClick={() => openEdit(p)}
-                        className="gap-1.5 text-slate-500 hover:text-blue-600"
+                        className="gap-1.5 text-slate-500 hover:text-emerald-600"
                         aria-label="Editar paciente"
                       >
                         <Pencil className="h-3.5 w-3.5" />
@@ -524,7 +520,7 @@ export function PatientsView() {
           <DialogContent>
             <DialogHeader>
               <DialogTitle className="flex items-center gap-2">
-                <Pencil className="h-4 w-4 text-blue-600" /> Editar paciente
+                <Pencil className="h-4 w-4 text-emerald-600" /> Editar paciente
               </DialogTitle>
               <DialogDescription>
                 Modifica los datos del paciente. El número de WhatsApp no se puede cambiar una vez creado.

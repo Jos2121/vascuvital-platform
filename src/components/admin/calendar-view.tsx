@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/admin/page-header";
 import {
   CalendarDays,
   CalendarPlus,
@@ -62,7 +63,7 @@ interface AppointmentEvent {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  CONFIRMED: "#2563eb",
+  CONFIRMED: "#0d9488",
   COMPLETED: "#16a34a",
   CANCELLED: "#dc2626",
   NO_SHOW: "#d97706",
@@ -83,7 +84,7 @@ const STATUS_VARIANT: Record<string, "default" | "success" | "destructive" | "se
 };
 
 const LEGEND = [
-  { color: "#2563eb", label: "Confirmada" },
+  { color: "#0d9488", label: "Confirmada" },
   { color: "#16a34a", label: "Completada" },
   { color: "#dc2626", label: "Cancelada" },
   { color: "#d97706", label: "No asistió" },
@@ -220,8 +221,8 @@ export function CalendarView() {
         title: `${a.patient.fullName ?? a.patient.waId} — ${a.doctor.name}`,
         start: a.startAt,
         end: a.endAt,
-        backgroundColor: STATUS_COLORS[a.status] ?? "#2563eb",
-        borderColor: STATUS_COLORS[a.status] ?? "#2563eb",
+        backgroundColor: STATUS_COLORS[a.status] ?? "#0d9488",
+        borderColor: STATUS_COLORS[a.status] ?? "#0d9488",
         extendedProps: {
           doctorId: a.doctor.id,
           doctorName: a.doctor.name,
@@ -325,8 +326,8 @@ export function CalendarView() {
   };
 
   const STAT_CARDS = [
-    { key: "total", label: "Citas hoy", value: stats.total, icon: CalendarDays, accent: "text-blue-600", chip: "bg-blue-50 ring-blue-100" },
-    { key: "confirmed", label: "Confirmadas", value: stats.confirmed, icon: Check, accent: "text-blue-600", chip: "bg-blue-50 ring-blue-100" },
+    { key: "total", label: "Citas hoy", value: stats.total, icon: CalendarDays, accent: "text-emerald-600", chip: "bg-emerald-50 ring-emerald-100" },
+    { key: "confirmed", label: "Confirmadas", value: stats.confirmed, icon: Check, accent: "text-emerald-600", chip: "bg-emerald-50 ring-emerald-100" },
     { key: "completed", label: "Completadas", value: stats.completed, icon: CheckCircle2, accent: "text-emerald-600", chip: "bg-emerald-50 ring-emerald-100" },
     { key: "cancelled", label: "Canceladas", value: stats.cancelled, icon: XCircle, accent: "text-red-600", chip: "bg-red-50 ring-red-100" },
   ] as const;
@@ -546,28 +547,23 @@ export function CalendarView() {
   return (
     <div className="space-y-6">
       {/* ── Encabezado ─────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-600 ring-1 ring-blue-100">
-            <CalendarDays className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Agenda</h1>
-            <p className="mt-0.5 text-sm text-slate-500">Calendario interactivo de citas — crea, mueve y gestiona consultas</p>
-          </div>
-        </div>
+      <PageHeader
+        icon={CalendarDays}
+        title="Agenda"
+        description="Calendario interactivo de citas — crea, mueve y gestiona consultas"
+      >
         <Button onClick={() => openCreate(todayKey(), "09:00")} className="gap-2">
           <CalendarPlus className="h-4 w-4" /> Nueva cita
         </Button>
-      </div>
+      </PageHeader>
 
       {/* ── Estadísticas del día ───────────────────────────────────────────── */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {STAT_CARDS.map((s) => {
           const Icon = s.icon;
           return (
-            <div key={s.key} className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ring-1 ${s.chip}`}>
+            <div key={s.key} className="group flex items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_10px_30px_-18px_rgba(15,23,42,0.18)] transition-all hover:-translate-y-0.5 hover:shadow-[0_1px_3px_rgba(15,23,42,0.05),0_18px_40px_-20px_rgba(15,23,42,0.28)]">
+              <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ring-1 transition-transform group-hover:scale-105 ${s.chip}`}>
                 <Icon className={`h-5 w-5 ${s.accent}`} />
               </div>
               <div className="min-w-0">
@@ -580,9 +576,9 @@ export function CalendarView() {
       </div>
 
       {/* ── Toolbar: filtro + leyenda ──────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="flex flex-wrap items-center gap-4 rounded-2xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)]">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 text-slate-500">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
             <Filter className="h-4 w-4" />
           </div>
           <div className="w-56">
@@ -598,7 +594,7 @@ export function CalendarView() {
         <div className="ml-auto hidden flex-wrap items-center gap-x-5 gap-y-2 md:flex">
           {LEGEND.map((l) => (
             <div key={l.label} className="flex items-center gap-2">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: l.color }} />
+              <span className="h-2.5 w-2.5 rounded-full ring-2 ring-white" style={{ background: l.color }} />
               <span className="text-xs font-medium text-slate-500">{l.label}</span>
             </div>
           ))}
@@ -606,7 +602,7 @@ export function CalendarView() {
       </div>
 
       {/* ── Calendario ─────────────────────────────────────────────────────── */}
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white p-3 shadow-sm vascuvital-calendar">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_3px_rgba(15,23,42,0.04),0_10px_30px_-18px_rgba(15,23,42,0.18)] vascuvital-calendar">
         <FullCalendar ref={setCalendarRef} {...calendarOptions} />
       </div>
 
@@ -693,9 +689,9 @@ export function CalendarView() {
           </DialogHeader>
 
           {/* Chip fecha/hora */}
-          <div className="flex items-center gap-2.5 rounded-lg border border-blue-100 bg-blue-50/60 px-3.5 py-2.5">
-            <CalendarDays className="h-4 w-4 text-blue-600" />
-            <span className="text-sm font-medium text-blue-900">
+          <div className="flex items-center gap-2.5 rounded-lg border border-emerald-100 bg-emerald-50/60 px-3.5 py-2.5">
+            <CalendarDays className="h-4 w-4 text-emerald-600" />
+            <span className="text-sm font-medium text-emerald-900">
               {form.date || "—"}{" · "}{form.time || "—"}
             </span>
           </div>
@@ -726,7 +722,7 @@ export function CalendarView() {
                 <button
                   type="button"
                   onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); }}
-                  className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className="flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700"
                 >
                   <UserPlus className="h-3.5 w-3.5" /> Nuevo paciente
                 </button>
@@ -751,7 +747,7 @@ export function CalendarView() {
                         <button
                           type="button"
                           onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); setPatientDropdownOpen(false); }}
-                          className="ml-1 text-blue-600 hover:text-blue-700 font-medium"
+                          className="ml-1 text-emerald-600 hover:text-emerald-700 font-medium"
                         >
                           Crear nuevo
                         </button>
@@ -856,7 +852,7 @@ export function CalendarView() {
                     <button
                       type="button"
                       onClick={() => { setPickerTarget("edit"); setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); }}
-                      className="flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700"
+                      className="flex items-center gap-1 text-xs font-medium text-emerald-600 hover:text-emerald-700"
                     >
                       <UserPlus className="h-3.5 w-3.5" /> Nuevo paciente
                     </button>
@@ -881,7 +877,7 @@ export function CalendarView() {
                             <button
                               type="button"
                               onClick={() => { setNewPatientForm({ waId: "", fullName: "", whatsappName: "" }); setNewPatientError(null); setNewPatientOpen(true); setPatientDropdownOpen(false); }}
-                              className="ml-1 text-blue-600 hover:text-blue-700 font-medium"
+                              className="ml-1 text-emerald-600 hover:text-emerald-700 font-medium"
                             >
                               Crear nuevo
                             </button>
@@ -949,7 +945,7 @@ export function CalendarView() {
               <div className="space-y-4">
                 {/* Paciente */}
                 <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
                     <User className="h-5 w-5" />
                   </div>
                   <div className="min-w-0">
@@ -1085,7 +1081,7 @@ export function CalendarView() {
         <DialogContent>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <UserPlus className="h-4 w-4 text-blue-600" /> Nuevo paciente
+              <UserPlus className="h-4 w-4 text-emerald-600" /> Nuevo paciente
             </DialogTitle>
             <DialogDescription>
               Crea un paciente rápido. Se seleccionará automáticamente para esta cita.

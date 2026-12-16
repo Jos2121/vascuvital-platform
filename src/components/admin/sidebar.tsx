@@ -72,11 +72,11 @@ export function Sidebar() {
           "flex h-16 shrink-0 items-center gap-3 border-b border-slate-100 px-5 transition-all",
           !expanded && "lg:justify-center lg:px-0",
         )}>
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-md shadow-emerald-500/20">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 shadow-lg shadow-emerald-500/30 ring-1 ring-white/20">
             <HeartPulse className="h-5 w-5 text-white" />
           </div>
           <div className={cn("min-w-0 overflow-hidden transition-all", !expanded && "lg:hidden")}>
-            <p className="truncate text-sm font-bold text-slate-900">Vascuvital</p>
+            <p className="truncate text-sm font-bold tracking-tight text-slate-900">Vascuvital</p>
             <p className="truncate text-[11px] text-slate-400">Panel administrativo</p>
           </div>
         </div>

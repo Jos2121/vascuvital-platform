@@ -12,25 +12,31 @@
   --color-card-foreground: #0f172a;
   --color-popover: #ffffff;
   --color-popover-foreground: #0f172a;
-  --color-primary: #2563eb;
+  --color-primary: #059669;
   --color-primary-foreground: #ffffff;
-  --color-secondary: #f1f5f9;
-  --color-secondary-foreground: #1e293b;
+  --color-secondary: #ecfdf5;
+  --color-secondary-foreground: #065f46;
   --color-muted: #f8fafc;
   --color-muted-foreground: #64748b;
-  --color-accent: #f1f5f9;
-  --color-accent-foreground: #1e293b;
+  --color-accent: #ecfdf5;
+  --color-accent-foreground: #065f46;
   --color-destructive: #dc2626;
   --color-destructive-foreground: #ffffff;
   --color-border: #e2e8f0;
   --color-input: #cbd5e1;
-  --color-ring: #2563eb;
+  --color-ring: #10b981;
   --color-sidebar: #0f172a;
   --color-sidebar-foreground: #e2e8f0;
   --color-sidebar-accent: #1e293b;
   --color-sidebar-accent-foreground: #ffffff;
-  --radius: 0.625rem;
+  --radius: 0.875rem;
   --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+}
+
+/* Toque moderno: selección, scroll suave y transiciones */
+::selection {
+  background: #a7f3d0;
+  color: #064e3b;
 }
 
 /* Override de variables CSS para soporte de dark mode futuro */
@@ -73,8 +79,8 @@ body {
    Definimos las variables en :root (como las paletas oficiales) para que
    combinen con el azul/slate del panel.                                      */
 :root {
-  --fc-breezy-primary: #2563eb;
-  --fc-breezy-primary-over: #1d4ed8;
+  --fc-breezy-primary: #059669;
+  --fc-breezy-primary-over: #047857;
   --fc-breezy-primary-foreground: #ffffff;
 
   --fc-breezy-background: #ffffff;

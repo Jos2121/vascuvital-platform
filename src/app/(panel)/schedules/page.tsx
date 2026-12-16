@@ -1,15 +1,19 @@
 // src/app/(panel)/schedules/page.tsx
 import { SchedulesView } from "@/components/admin/schedules-view";
+import { PageHeader } from "@/components/admin/page-header";
+import { Clock } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
 export default function SchedulesPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Horarios y Feriados</h1>
-        <p className="mt-1 text-sm text-slate-500">Turnos semanales por doctor, feriados y excepciones</p>
-      </div>
+      <PageHeader
+        icon={Clock}
+        title="Horarios y Feriados"
+        description="Turnos semanales por doctor, feriados y excepciones"
+        accent="bg-emerald-50 text-emerald-600 ring-emerald-100"
+      />
       <SchedulesView />
     </div>
   );
