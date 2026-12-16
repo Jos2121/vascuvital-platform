@@ -49,12 +49,15 @@ COPY --from=builder /app/public ./public
 # Copia Prisma (schema, migraciones y seed) para migrar/sembrar al arrancar.
 COPY --from=builder /app/prisma ./prisma
 
-# Copia el cliente de Prisma generado (lo necesita el runtime).
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
-COPY --from=builder /app/node_modules/@prisma ./node_modules/@prisma
+# IMPORTANTE: Next.js ya incluye en `.next/standalone` lo mínimo para Prisma:
+#   - node_modules/.prisma/client  (cliente generado + motor + runtime/library.js)
+#   - node_modules/@prisma/client  (shim default.js + package.json)
+# Copiar el paquete @prisma completo (~80-110 MB) o volver a copiar .prisma
+# (~20 MB duplicados) solo engorda la imagen sin aportar nada en runtime.
+# El seed (tsx + @prisma/client) y el servidor usan esa copia trazada.
 
-# Copia bcryptjs (lo usa prisma/seed.ts y src/lib/auth.ts; el standalone de
-# Next.js a veces no lo incluye, así que lo copiamos del builder).
+# Copia bcryptjs (lo usa prisma/seed.ts; el standalone de Next.js a veces no lo
+# incluye porque el seed se ejecuta fuera del bundle).
 COPY --from=builder /app/node_modules/bcryptjs ./node_modules/bcryptjs
 
 # Copia el entrypoint y le da permisos de ejecución.

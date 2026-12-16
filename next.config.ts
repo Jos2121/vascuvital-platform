@@ -17,6 +17,18 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
+  // Reduce el tamaño de `.next/standalone` excluyendo dependencias que no se
+  // usan en runtime:
+  //  - sharp/@img: el proyecto no usa `next/image` y la optimización está
+  //    desactivada (`images.unoptimized`).
+  //  - typescript: solo se necesita en build/typecheck, no en producción.
+  outputFileTracingExcludes: {
+    "*": [
+      "./node_modules/@img/**/*",
+      "./node_modules/sharp/**/*",
+      "./node_modules/typescript/**/*",
+    ],
+  },
   async headers() {
     return [
       {

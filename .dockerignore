@@ -9,6 +9,11 @@ node_modules
 # Artefactos / tests
 docs
 coverage
+tests
+vitest.config.ts
+whatsapp-extension
+AGENTS.md
+SPEC.md
 *.tsbuildinfo
 npm-debug.log*
 yarn-debug.log*
